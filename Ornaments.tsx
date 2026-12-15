@@ -191,6 +191,37 @@ export function KeyIcon({ className, ...props }: IconProps) {
   );
 }
 
+export function ShopIcon({ className, ...props }: IconProps) {
+  return (
+    <svg {...base} className={cn("h-5 w-5", className)} {...props}>
+      <path d="M4 9.5L5.5 4h13L20 9.5" />
+      <path d="M3.5 9.5a2.6 2.6 0 0 0 5.1 0 2.6 2.6 0 0 0 6.8 0 2.6 2.6 0 0 0 5.1 0" />
+      <path d="M5 11.5v8.5h14v-8.5" />
+      <path d="M10 20v-4.5h4V20" />
+    </svg>
+  );
+}
+
+export function ScrollIcon({ className, ...props }: IconProps) {
+  return (
+    <svg {...base} className={cn("h-5 w-5", className)} {...props}>
+      <path d="M7 4.5h10.5a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H7" />
+      <path d="M7 4.5a2.5 2.5 0 0 0-2.5 2.5v10A2.5 2.5 0 0 0 7 19.5a2.5 2.5 0 0 0 2.5-2.5V7A2.5 2.5 0 0 0 7 4.5z" />
+      <path d="M12.5 9h4M12.5 12.5h4M12.5 16h2.5" />
+    </svg>
+  );
+}
+
+export function GiftIcon({ className, ...props }: IconProps) {
+  return (
+    <svg {...base} className={cn("h-5 w-5", className)} {...props}>
+      <rect x="3.5" y="9" width="17" height="11" rx="2" />
+      <path d="M2.5 9h19M12 9v11" />
+      <path d="M12 9C10.5 5 6 4.5 6 7c0 1.4 2.5 2 6 2zm0 0c1.5-4 6-4.5 6-2 0 1.4-2.5 2-6 2z" />
+    </svg>
+  );
+}
+
 export function CornerFlourish({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 120 120" className={cn("h-16 w-16 text-gold", className)} aria-hidden="true">

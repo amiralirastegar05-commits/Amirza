@@ -33,6 +33,7 @@ interface ChapterScreenProps {
   onPlay: (levelId: string) => void;
   onUnlockChapter: (chapterId: number) => void;
   onClaimReward: (chapterId: number) => void;
+  onOpenShop: (tab?: "items" | "themes" | "gifts") => void;
   onHome: () => void;
 }
 
@@ -43,6 +44,7 @@ export function ChapterScreen({
   onPlay,
   onUnlockChapter,
   onClaimReward,
+  onOpenShop,
   onHome,
 }: ChapterScreenProps) {
   const chapter = getChapter(chapterId);
@@ -225,7 +227,7 @@ export function ChapterScreen({
                     ? claimed
                       ? "جایزهٔ این فصل را گرفته‌ای. آفرین!"
                       : "فصل را کامل کردی؛ جایزه‌ات آماده است."
-                    : `با تکمیل هر ۱۰ مرحله، ${fa(chapter.reward)} سکه بگیر.`}
+                    : `با تکمیل هر ${fa(chapter.levels.length)} مرحله، ${fa(chapter.reward)} سکه بگیر.`}
                 </div>
               </div>
             </div>
@@ -397,7 +399,18 @@ export function ChapterScreen({
                 </button>
               </div>
               <div className="mt-3 flex items-center justify-center gap-1 font-body text-[9px] text-ink-soft/60">
-                <LanternIcon className="h-3 w-3" /> با پیدا کردن واژه‌ها، سکه‌ات بیشتر می‌شود
+                <LanternIcon className="h-3 w-3" /> با پیدا کردن واژه‌ها یا
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmUnlock(false);
+                    onOpenShop("gifts");
+                  }}
+                  className="font-bold text-teal-deep underline"
+                >
+                  صندوقچهٔ فروشگاه
+                </button>
+                سکهٔ بیشتر بگیر
               </div>
             </div>
           </div>

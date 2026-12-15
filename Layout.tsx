@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { chapters } from "./levels";
 import {
   BrandMark,
   CoinChip,
   HomeIcon,
   MapIcon,
   MusicIcon,
+  ShopIcon,
   SoundIcon,
   BookIcon,
   TeaIcon,
@@ -16,9 +18,11 @@ export interface HeaderProps {
   coins: number;
   sound: boolean;
   music: boolean;
+  shopBadge?: number;
   onToggleSound: () => void;
   onToggleMusic: () => void;
   onNavigate: (target: "home" | "chapters") => void;
+  onOpenShop: () => void;
   onHelp: () => void;
   compact?: boolean;
 }
@@ -27,17 +31,20 @@ export function SiteHeader({
   coins,
   sound,
   music,
+  shopBadge = 0,
   onToggleSound,
   onToggleMusic,
   onNavigate,
+  onOpenShop,
   onHelp,
   compact = false,
 }: HeaderProps) {
   const [open, setOpen] = useState(false);
   const navLinks = [
-    { label: "خانه", icon: HomeIcon, action: () => onNavigate("home") },
-    { label: "فصل‌ها", icon: MapIcon, action: () => onNavigate("chapters") },
-    { label: "راهنمای بازی", icon: BookIcon, action: onHelp },
+    { label: "خانه", icon: HomeIcon, action: () => onNavigate("home"), badge: 0 },
+    { label: "فصل‌ها", icon: MapIcon, action: () => onNavigate("chapters"), badge: 0 },
+    { label: "فروشگاه", icon: ShopIcon, action: onOpenShop, badge: shopBadge },
+    { label: "راهنمای بازی", icon: BookIcon, action: onHelp, badge: 0 },
   ];
 
   return (
@@ -53,16 +60,21 @@ export function SiteHeader({
               <button
                 key={link.label}
                 onClick={link.action}
-                className="rounded-full px-4 py-2 font-body text-sm font-semibold text-ink-soft transition hover:bg-teal/10 hover:text-teal-deep"
+                className="relative rounded-full px-4 py-2 font-body text-sm font-semibold text-ink-soft transition hover:bg-teal/10 hover:text-teal-deep"
               >
                 {link.label}
+                {link.badge > 0 && (
+                  <span className="mr-1.5 inline-grid h-4 min-w-[16px] place-items-center rounded-full bg-rose px-1 text-[9px] font-extrabold text-cream">
+                    {link.badge.toLocaleString("fa-IR")}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
         )}
 
         <div className="flex items-center gap-2">
-          <CoinChip amount={coins} label="سکه‌های شما" className="scale-95" />
+          <CoinChip amount={coins} label="سکه‌های شما — باز کردن فروشگاه" className="scale-95" onClick={onOpenShop} />
           <div className="hidden items-center gap-1 rounded-full border border-[#c9ac79] bg-[#fff9ec]/75 p-1 sm:flex">
             <button
               onClick={onToggleSound}
@@ -149,7 +161,7 @@ export function SiteFooter({ onHelp }: { onHelp: () => void }) {
         </div>
       </div>
       <div className="relative border-t border-cream/10 py-3 text-center font-body text-[10px] tracking-[0.18em] text-cream/40">
-        واژه‌ستان · نسخهٔ چهار فصل · ۱۴۰۴
+        واژه‌ستان · نسخهٔ {chapters.length.toLocaleString("fa-IR")} فصل · ۱۴۰۴
       </div>
     </footer>
   );
@@ -176,12 +188,13 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
             می‌دهند. اگر روی خانهٔ مشترک بزنی، جهت واژه عوض می‌شود.
           </p>
           <p>
-            <strong className="text-ink">۲. حرف‌ها را از سینی مسی بچین.</strong> هر چند بار که حرف در سینی باشد
-            می‌توانی از آن استفاده کنی. با «بچرخون» ترتیب حروف عوض می‌شود و با «پاک کن» آخرین حرف برمی‌گردد.
+            <strong className="text-ink">۲. حروف را روی سینی دایره‌ای به هم وصل کن.</strong> انگشت یا نشانگر را از یک
+            حرف روی سینی مسی بکش و به حروف دیگر وصل کن؛ با رها کردن، واژه بررسی می‌شود. می‌توانی روی حرف‌ها کلیک یا تایپ
+            هم بکنی و با Enter ثبت کنی. دکمهٔ میانی «بچرخون» جای حروف را عوض می‌کند.
           </p>
           <p>
             <strong className="text-ink">۳. با صفحه‌کلید هم می‌توانی بنویسی.</strong> حرف‌های فارسی را تایپ کن؛
-            Enter بررسی می‌کند و Backspace حرف آخر را پاک می‌کند.
+            Enter بررسی می‌کند، Backspace حرف آخر را پاک می‌کند و Escape انتخاب را می‌بندد.
           </p>
           <p>
             <strong className="text-ink">۴. همهٔ واژه‌های مرحله را پیدا کن.</strong> با هر واژه سکه می‌گیری. «چراغ

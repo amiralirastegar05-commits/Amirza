@@ -1,0 +1,557 @@
+import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { ShuffleIcon } from "./Ornaments";
+import type { TrayThemeId } from "./storage";
+import { cn } from "./cn";
+
+export interface TrayTile {
+  id: number;
+  letter: string;
+}
+
+export type TrayFeedback = "idle" | "success" | "already" | "error";
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface WheelGeometry {
+  orbitR: number;
+  tileR: number;
+  hitR: number;
+  fontClass: string;
+  centerPct: number;
+}
+
+function getWheelGeometry(count: number): WheelGeometry {
+  if (count >= 9) {
+    return {
+      orbitR: 36.8,
+      tileR: 7.6,
+      hitR: 8.8,
+      fontClass: "text-[clamp(1.05rem,4.1vw,1.45rem)]",
+      centerPct: 20,
+    };
+  }
+  if (count >= 7) {
+    return {
+      orbitR: 36.2,
+      tileR: 8.6,
+      hitR: 9.9,
+      fontClass: "text-[clamp(1.18rem,4.6vw,1.65rem)]",
+      centerPct: 21,
+    };
+  }
+  return {
+    orbitR: 34.4,
+    tileR: 9.7,
+    hitR: 11.4,
+    fontClass: "text-[clamp(1.32rem,5.4vw,1.9rem)]",
+    centerPct: 22.5,
+  };
+}
+
+function clampToWheel(point: Point, maxR = 46.5): Point {
+  const dx = point.x - 50;
+  const dy = point.y - 50;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= maxR || dist === 0) return point;
+  const scale = maxR / dist;
+  return { x: 50 + dx * scale, y: 50 + dy * scale };
+}
+
+interface CircularLetterTrayProps {
+  tiles: TrayTile[];
+  selectedSlots: number[];
+  feedback: TrayFeedback;
+  shuffleSpinKey: number;
+  theme?: TrayThemeId;
+  disabled?: boolean;
+  onChangePath: (slots: number[]) => void;
+  onStartGesture: () => void;
+  onSubmitPath: (slots: number[]) => void;
+  onSlotAdded?: (slot: number) => void;
+  onBacktrack?: () => void;
+  onShuffle: () => void;
+}
+
+export function CircularLetterTray({
+  tiles,
+  selectedSlots,
+  feedback,
+  shuffleSpinKey,
+  theme = "copper",
+  disabled = false,
+  onChangePath,
+  onStartGesture,
+  onSubmitPath,
+  onSlotAdded,
+  onBacktrack,
+  onShuffle,
+}: CircularLetterTrayProps) {
+  const wheelRef = useRef<HTMLDivElement | null>(null);
+  const draggingRef = useRef(false);
+  const pointerIdRef = useRef<number | null>(null);
+  const pathRef = useRef<number[]>(selectedSlots);
+  const gestureDraggedRef = useRef(false);
+  const popLastOnReleaseRef = useRef(false);
+
+  const [isDragging, setIsDragging] = useState(false);
+  const [pointerPos, setPointerPos] = useState<Point | null>(null);
+
+  // Keep ref aligned with controlled prop when keyboard / parent modifies selection.
+  if (!draggingRef.current) {
+    pathRef.current = selectedSlots;
+  }
+
+  const geometry = useMemo(() => getWheelGeometry(tiles.length), [tiles.length]);
+
+  const positions = useMemo<Point[]>(() => {
+    const count = Math.max(1, tiles.length);
+    return tiles.map((_, index) => {
+      const angle = -Math.PI / 2 + (index * 2 * Math.PI) / count;
+      return {
+        x: 50 + Math.cos(angle) * geometry.orbitR,
+        y: 50 + Math.sin(angle) * geometry.orbitR,
+      };
+    });
+  }, [tiles, geometry.orbitR]);
+
+  const rimRivets = useMemo(() => {
+    const total = 16;
+    return Array.from({ length: total }, (_, i) => {
+      const angle = -Math.PI / 2 + (i * 2 * Math.PI) / total;
+      return {
+        x: 50 + Math.cos(angle) * 47.6,
+        y: 50 + Math.sin(angle) * 47.6,
+      };
+    });
+  }, []);
+
+  const toLocalPoint = (clientX: number, clientY: number): Point | null => {
+    const el = wheelRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return {
+      x: ((clientX - rect.left) / rect.width) * 100,
+      y: ((clientY - rect.top) / rect.height) * 100,
+    };
+  };
+
+  const findHitSlot = (point: Point): number => {
+    let bestIndex = -1;
+    let bestDist = Infinity;
+    for (let i = 0; i < positions.length; i += 1) {
+      const dist = Math.hypot(point.x - positions[i].x, point.y - positions[i].y);
+      if (dist <= geometry.hitR && dist < bestDist) {
+        bestDist = dist;
+        bestIndex = i;
+      }
+    }
+    return bestIndex;
+  };
+
+  const updatePath = (next: number[]) => {
+    pathRef.current = next;
+    onChangePath(next);
+  };
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (disabled) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    const target = event.target as Element | null;
+    if (target?.closest("[data-shuffle-btn]")) return;
+
+    const point = toLocalPoint(event.clientX, event.clientY);
+    if (!point) return;
+
+    const hit = findHitSlot(point);
+    if (hit === -1) {
+      // Pressing empty space inside the tray gently clears a tapped selection.
+      if (pathRef.current.length > 0 && feedback === "idle") {
+        updatePath([]);
+      }
+      return;
+    }
+
+    event.preventDefault();
+    onStartGesture();
+
+    // If a feedback flash from the previous word was active, begin fresh.
+    const current = feedback === "idle" ? pathRef.current : [];
+
+    draggingRef.current = true;
+    pointerIdRef.current = event.pointerId;
+    gestureDraggedRef.current = false;
+    popLastOnReleaseRef.current = false;
+
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Ignore synthetic events where pointer capture is unavailable.
+    }
+
+    setIsDragging(true);
+    setPointerPos(clampToWheel(point));
+
+    if (current.length === 0) {
+      updatePath([hit]);
+      onSlotAdded?.(hit);
+    } else if (hit === current[current.length - 1]) {
+      popLastOnReleaseRef.current = true;
+      updatePath(current);
+    } else if (!current.includes(hit)) {
+      const next = [...current, hit];
+      updatePath(next);
+      onSlotAdded?.(hit);
+    } else {
+      // Tapping an earlier selected tile keeps path steady until drag/backtrack.
+      updatePath(current);
+    }
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current || pointerIdRef.current !== event.pointerId) return;
+    const point = toLocalPoint(event.clientX, event.clientY);
+    if (!point) return;
+
+    setPointerPos(clampToWheel(point));
+
+    const hit = findHitSlot(point);
+    if (hit === -1) return;
+
+    const current = pathRef.current;
+    const last = current[current.length - 1];
+    const prev = current.length >= 2 ? current[current.length - 2] : -1;
+
+    if (hit === last) return;
+
+    if (hit === prev) {
+      // Smooth Amirza backtracking onto the previous tile.
+      gestureDraggedRef.current = true;
+      popLastOnReleaseRef.current = false;
+      updatePath(current.slice(0, -1));
+      onBacktrack?.();
+      return;
+    }
+
+    if (!current.includes(hit)) {
+      gestureDraggedRef.current = true;
+      popLastOnReleaseRef.current = false;
+      updatePath([...current, hit]);
+      onSlotAdded?.(hit);
+    }
+  };
+
+  const finishGesture = (event: ReactPointerEvent<HTMLDivElement>, cancelled = false) => {
+    if (!draggingRef.current || pointerIdRef.current !== event.pointerId) return;
+    draggingRef.current = false;
+    pointerIdRef.current = null;
+    setIsDragging(false);
+    setPointerPos(null);
+
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Ignore synthetic events.
+    }
+
+    if (cancelled) {
+      updatePath([]);
+      return;
+    }
+
+    const current = pathRef.current;
+    if (gestureDraggedRef.current) {
+      if (current.length >= 2) {
+        onSubmitPath(current);
+      } else {
+        // User swiped out and backtracked all the way to the first letter -> cancel cleanly.
+        updatePath([]);
+      }
+      return;
+    }
+
+    // Non-drag tap: allow click-by-click building and toggling off the last tile.
+    if (popLastOnReleaseRef.current) {
+      updatePath(current.slice(0, -1));
+      onBacktrack?.();
+    }
+  };
+
+  const connectorPoints = useMemo(() => {
+    const pts = selectedSlots
+      .map((slot) => positions[slot])
+      .filter((pt): pt is Point => Boolean(pt));
+    if (isDragging && pointerPos && pts.length > 0 && feedback === "idle") {
+      return [...pts, pointerPos];
+    }
+    return pts;
+  }, [selectedSlots, positions, isDragging, pointerPos, feedback]);
+
+  const pathData = useMemo(() => {
+    if (connectorPoints.length < 2) return "";
+    return connectorPoints
+      .map((pt, index) => `${index === 0 ? "M" : "L"} ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`)
+      .join(" ");
+  }, [connectorPoints]);
+
+  const palette = useMemo(() => {
+    switch (feedback) {
+      case "success":
+        return {
+          glow: "rgba(95, 227, 194, 0.55)",
+          main: "#5ce0be",
+          core: "#ebfff8",
+          tip: "#8ff5d9",
+        };
+      case "already":
+        return {
+          glow: "rgba(244, 217, 150, 0.55)",
+          main: "#ecc064",
+          core: "#fff7dc",
+          tip: "#ffe29a",
+        };
+      case "error":
+        return {
+          glow: "rgba(224, 106, 86, 0.55)",
+          main: "#d8604d",
+          core: "#ffe2dc",
+          tip: "#f08c7a",
+        };
+      default:
+        if (theme === "turquoise") {
+          return {
+            glow: "rgba(116, 240, 232, 0.5)",
+            main: "#57d6cf",
+            core: "#ecfffe",
+            tip: "#a9fbf5",
+          };
+        }
+        if (theme === "jade") {
+          return {
+            glow: "rgba(198, 240, 170, 0.48)",
+            main: "#b6e08f",
+            core: "#f7fff0",
+            tip: "#dcf5c4",
+          };
+        }
+        if (theme === "lapis") {
+          return {
+            glow: "rgba(255, 223, 140, 0.55)",
+            main: "#f2c65e",
+            core: "#fff9e5",
+            tip: "#ffe296",
+          };
+        }
+        return {
+          glow: "rgba(244, 217, 150, 0.48)",
+          main: "#e8bb62",
+          core: "#fff6da",
+          tip: "#f7dfa7",
+        };
+    }
+  }, [feedback, theme]);
+
+  const themeClass =
+    theme === "turquoise"
+      ? "copper-wheel-turquoise"
+      : theme === "jade"
+        ? "copper-wheel-jade"
+        : theme === "lapis"
+          ? "copper-wheel-lapis"
+          : "copper-wheel";
+
+  const activeTip =
+    isDragging && pointerPos && selectedSlots.length > 0 && feedback === "idle" ? pointerPos : null;
+
+  return (
+    <div className={cn("relative mx-auto aspect-square w-[min(100%,292px)] sm:w-[316px]", feedback === "error" && "animate-shake")}>
+      {/* Soft warm pedestal shadow underneath the copper tray */}
+      <div
+        className="pointer-events-none absolute -inset-2 rounded-full bg-[radial-gradient(closest-side,rgba(244,217,150,0.22),transparent_72%)] blur-sm"
+        aria-hidden="true"
+      />
+
+      {/* Outer hammered copper tray & interactive surface */}
+      <div
+        ref={wheelRef}
+        data-testid="circular-letter-tray"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(event) => finishGesture(event, false)}
+        onPointerCancel={(event) => finishGesture(event, true)}
+        className={cn(themeClass, "relative h-full w-full touch-none select-none overflow-hidden rounded-full")}
+        role="group"
+        aria-label="سینی دایره‌ای حروف"
+      >
+        {/* Decorative brass rim ring & engraved Persian rosette inside the tray */}
+        <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+          <defs>
+            <radialGradient id="traySheen" cx="35%" cy="28%" r="72%">
+              <stop offset="0%" stopColor="#ffe8c4" stopOpacity="0.34" />
+              <stop offset="48%" stopColor="#d99a62" stopOpacity="0.06" />
+              <stop offset="100%" stopColor="#3c1b09" stopOpacity="0.46" />
+            </radialGradient>
+            <radialGradient id="trayBowl" cx="50%" cy="46%" r="54%">
+              <stop offset="0%" stopColor="#d2955e" stopOpacity="0.45" />
+              <stop offset="68%" stopColor="#94582f" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#46220e" stopOpacity="0.48" />
+            </radialGradient>
+          </defs>
+
+          {/* Outer inner bevel & inner bowl */}
+          <circle cx="50" cy="50" r="49" fill="url(#traySheen)" />
+          <circle cx="50" cy="50" r="45.2" fill="url(#trayBowl)" stroke="#f4d996" strokeOpacity="0.34" strokeWidth="0.45" />
+          <circle cx="50" cy="50" r="46.2" fill="none" stroke="#3c1e0c" strokeOpacity="0.45" strokeWidth="0.55" />
+
+          {/* Tiny embossed rim beads / rivets */}
+          {rimRivets.map((rivet, index) => (
+            <circle
+              key={index}
+              cx={rivet.x}
+              cy={rivet.y}
+              r={index % 2 === 0 ? 0.8 : 0.55}
+              fill={index % 2 === 0 ? "#f7dfb0" : "#e2b870"}
+              fillOpacity={index % 2 === 0 ? 0.62 : 0.42}
+            />
+          ))}
+
+          {/* Faint hammered engraving guide ring passing behind the letters */}
+          <circle
+            cx="50"
+            cy="50"
+            r={geometry.orbitR}
+            fill="none"
+            stroke="#ffe4b5"
+            strokeOpacity="0.18"
+            strokeWidth="0.45"
+            strokeDasharray="1.8 2.4"
+          />
+
+          {/* Subtle engraved 8-point Persian Shamsa rosette at tray center */}
+          <g stroke="#f4d996" strokeOpacity="0.16" fill="none" strokeWidth="0.45">
+            <path d="M50 24 L56 40 L72 44 L59 54 L63 70 L50 61 L37 70 L41 54 L28 44 L44 40 Z" />
+            <circle cx="50" cy="50" r="22" strokeDasharray="1.2 1.8" />
+            <circle cx="50" cy="50" r="15.5" strokeOpacity="0.24" />
+          </g>
+        </svg>
+
+        {/* Subtle brass-and-teal shuffle button nestled in the center */}
+        <button
+          type="button"
+          data-shuffle-btn="true"
+          data-testid="wheel-shuffle-btn"
+          onClick={onShuffle}
+          disabled={disabled}
+          aria-label="بچرخون — جابه‌جایی حروف"
+          title="بچرخون"
+          className={cn(
+            "wheel-center-btn absolute left-1/2 top-1/2 z-10 grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full transition duration-200",
+            isDragging && "pointer-events-none opacity-45 scale-95",
+            !isDragging && "hover:brightness-110 active:scale-95"
+          )}
+          style={{
+            width: `${geometry.centerPct}%`,
+            height: `${geometry.centerPct}%`,
+          }}
+        >
+          <span
+            key={shuffleSpinKey}
+            className="flex flex-col items-center justify-center gap-0.5 text-gold-light"
+            style={
+              shuffleSpinKey > 0
+                ? { animation: "wheel-shuffle-spin 420ms cubic-bezier(0.22, 1, 0.36, 1)" }
+                : undefined
+            }
+          >
+            <ShuffleIcon className="h-5 w-5 sm:h-6 sm:w-6" />
+          </span>
+        </button>
+
+        {/* Live SVG connector ribbon linking chosen letters in order */}
+        <svg
+          viewBox="0 0 100 100"
+          className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible"
+          aria-hidden="true"
+        >
+          {pathData && (
+            <g strokeLinecap="round" strokeLinejoin="round" fill="none">
+              <path d={pathData} stroke={palette.glow} strokeWidth={7.4} />
+              <path d={pathData} stroke="#3c220c" strokeOpacity="0.28" strokeWidth={4.6} transform="translate(0, 0.5)" />
+              <path d={pathData} stroke={palette.main} strokeWidth={3.6} />
+              <path d={pathData} stroke={palette.core} strokeOpacity="0.78" strokeWidth={1.15} />
+            </g>
+          )}
+          {selectedSlots.map((slot, order) => {
+            const pt = positions[slot];
+            if (!pt) return null;
+            return (
+              <circle
+                key={`${slot}-${order}`}
+                cx={pt.x}
+                cy={pt.y}
+                r={order === 0 ? 2.4 : 1.7}
+                fill={palette.core}
+                fillOpacity="0.85"
+              />
+            );
+          })}
+          {activeTip && (
+            <g>
+              <circle cx={activeTip.x} cy={activeTip.y} r={3.6} fill={palette.glow} />
+              <circle cx={activeTip.x} cy={activeTip.y} r={1.8} fill={palette.tip} stroke="#fff8e0" strokeWidth="0.5" />
+            </g>
+          )}
+        </svg>
+
+        {/* Circular porcelain letter tiles positioned around the tray */}
+        {tiles.map((item, slotIndex) => {
+          const pos = positions[slotIndex];
+          const orderIndex = selectedSlots.indexOf(slotIndex);
+          const isSelected = orderIndex !== -1;
+
+          return (
+            <div
+              key={item.id}
+              data-testid={`wheel-tile-${slotIndex}`}
+              data-slot={slotIndex}
+              data-letter={item.letter}
+              data-selected={isSelected ? "1" : "0"}
+              role="button"
+              tabIndex={-1}
+              aria-label={`حرف ${item.letter}`}
+              className={cn(
+                "wheel-tile absolute z-30 grid place-items-center rounded-full font-display leading-none",
+                geometry.fontClass,
+                isSelected && feedback === "idle" && "wheel-tile-active",
+                isSelected && feedback === "success" && "wheel-tile-success",
+                isSelected && feedback === "already" && "wheel-tile-already",
+                isSelected && feedback === "error" && "wheel-tile-error"
+              )}
+              style={{
+                left: `${pos.x}%`,
+                top: `${pos.y}%`,
+                width: `${geometry.tileR * 2}%`,
+                height: `${geometry.tileR * 2}%`,
+                transform: `translate(-50%, -50%) scale(${isSelected ? 1.12 : 1})`,
+              }}
+            >
+              <span className="pointer-events-none select-none pt-[0.04em]">{item.letter}</span>
+              {isSelected && feedback === "idle" && orderIndex === 0 && (
+                <span
+                  className="pointer-events-none absolute -top-0.5 right-1/2 h-1.5 w-1.5 translate-x-1/2 rounded-full bg-[#fff9e2] shadow"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
