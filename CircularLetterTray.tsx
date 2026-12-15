@@ -370,7 +370,7 @@ export function CircularLetterTray({
     isDragging && pointerPos && selectedSlots.length > 0 && feedback === "idle" ? pointerPos : null;
 
   return (
-    <div className={cn("relative mx-auto aspect-square w-[min(100%,292px)] sm:w-[316px]", feedback === "error" && "animate-shake")}>
+    <div className={cn("relative mx-auto aspect-square w-full max-w-[316px]", feedback === "error" && "animate-shake")}>
       {/* Soft warm pedestal shadow underneath the copper tray */}
       <div
         className="pointer-events-none absolute -inset-2 rounded-full bg-[radial-gradient(closest-side,rgba(244,217,150,0.22),transparent_72%)] blur-sm"

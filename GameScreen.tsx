@@ -15,7 +15,6 @@ import {
   CornerFlourish,
   GoldDivider,
   HomeIcon,
-  KeyIcon,
   LanternIcon,
   LockIcon,
   MapIcon,
@@ -27,7 +26,6 @@ import {
   SoundIcon,
   SparkleIcon,
   StarIcon,
-  TeaIcon,
 } from "./Ornaments";
 import { cn } from "./cn";
 
@@ -141,7 +139,6 @@ export function GameScreen({
   const [mistakes, setMistakes] = useState(0);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [shake, setShake] = useState(false);
-  const [bubble, setBubble] = useState(chapter.character.lines[0]);
   const [completed, setCompleted] = useState(false);
   const [overlay, setOverlay] = useState(false);
   const [stars, setStars] = useState(3);
@@ -160,7 +157,6 @@ export function GameScreen({
   const flashTimerRef = useRef<number | null>(null);
   const winTimerRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
-  const lineIndex = useRef(0);
 
   useEffect(() => {
     solvedRef.current = solved;
@@ -201,11 +197,6 @@ export function GameScreen({
     () => selectedSlots.map((slot) => tray[slot]?.letter ?? "").join(""),
     [selectedSlots, tray]
   );
-
-  const nextBubbleLine = () => {
-    lineIndex.current = (lineIndex.current + 1) % chapter.character.lines.length;
-    setBubble(chapter.character.lines[lineIndex.current]);
-  };
 
   const selectWord = (wordId: number) => {
     if (solvedRef.current.has(wordId)) return;
@@ -343,7 +334,6 @@ export function GameScreen({
         earnedWordCoinsRef.current += perWordCoins;
         setEarnedWordCoins(earnedWordCoinsRef.current);
 
-        setBubble(`آفرین! «${match.word}» به جدول اضافه شد.`);
         audio.ping("success");
 
         setSelectedSlots(slots);
@@ -374,7 +364,6 @@ export function GameScreen({
         setFeedback("already");
         setFeedbackLabel(`«${already.word}» قبلاً پیدا شده`);
         setFlashWordId(already.id);
-        setBubble(`«${already.word}» را قبلاً پیدا کرده‌ای! دنبال واژهٔ دیگری بگرد.`);
         audio.ping("click");
 
         if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
@@ -397,7 +386,6 @@ export function GameScreen({
       setFeedbackLabel(rawWord);
       setShake(true);
       audio.ping("error");
-      setBubble("این واژه در جدول نیست. یک بار دیگر با دقت امتحان کن!");
 
       if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
       shakeTimerRef.current = window.setTimeout(() => setShake(false), 420);
@@ -450,7 +438,6 @@ export function GameScreen({
     setSelectedId(targetWord.id);
     hintsUsedRef.current += 1;
     setHintsUsed(hintsUsedRef.current);
-    setBubble(chapter.character.hintLine);
     if (hasFreeHint) onConsumeItem("hints");
     else onSpendCoins(HINT_COST);
     audio.ping("unlock");
@@ -486,7 +473,6 @@ export function GameScreen({
     setEarnedWordCoins(earnedWordCoinsRef.current);
     hintsUsedRef.current += 1;
     setHintsUsed(hintsUsedRef.current);
-    setBubble(`طومار گشوده شد! واژهٔ «${targetWord.word}» آشکار شد.`);
     audio.ping("success");
 
     const remaining = layout.placed.find((word) => !nextSolved.has(word.id));
@@ -526,7 +512,7 @@ export function GameScreen({
     hintsUsedRef.current += 1;
     setHintsUsed(hintsUsedRef.current);
     onConsumeItem("firstLetters");
-    setBubble(`نور سرآغاز تابید! حرف اولِ ${fa(added)} واژه روشن شد.`);
+    notify(`حرف اولِ ${fa(added)} واژه روشن شد`, "gold");
     audio.ping("unlock");
   };
 
@@ -596,9 +582,15 @@ export function GameScreen({
   const hasSelection = selectedSlots.length > 0;
   const showClickActions = feedback === "idle" && hasSelection;
 
-  // Dynamic comfortable cell sizing across small 4×4 boards up to large 12×12 boards
-  const maxDim = Math.max(layout.cols, layout.rows);
-  const cellMaxRem = maxDim <= 6 ? 3.9 : maxDim <= 8 ? 3.2 : maxDim <= 10 ? 2.7 : 2.35;
+  // Dynamic viewport-aware cell sizing so the board and circular tray always fit together cleanly!
+  const boardCellSize =
+    layout.rows <= 5
+      ? "clamp(30px, 6vh, 48px)"
+      : layout.rows <= 7
+        ? "clamp(26px, 4.7vh, 40px)"
+        : layout.rows <= 9
+          ? "clamp(22px, 3.8vh, 33px)"
+          : "clamp(19px, 3.1vh, 27px)";
 
   const replayLevel = () => {
     clearFeedbackTimer();
@@ -628,12 +620,11 @@ export function GameScreen({
     setCompleted(false);
     finishedRef.current = false;
     setTray(createTray(level.letters));
-    setBubble(chapter.character.lines[0]);
     setSelectedId(layout.placed[0]?.id ?? 0);
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="relative min-h-[100dvh] overflow-x-hidden">
       {/* Chapter-specific atmospheric backdrop with real photo + mood gradient + pattern */}
       <div className="fixed inset-0 -z-10">
         <img
@@ -643,7 +634,6 @@ export function GameScreen({
         />
         <div className="absolute inset-0" style={{ background: visual.backdropGradient }} />
         <div className={cn("absolute inset-0 opacity-20", patternClassName(visual.patternType))} />
-        {/* Delicate floating ambient dust orbs */}
         <div
           className="animate-float-slow pointer-events-none absolute right-[12%] top-[18%] h-40 w-40 rounded-full blur-3xl"
           style={{ background: visual.trayStageGlow }}
@@ -654,83 +644,59 @@ export function GameScreen({
         />
       </div>
 
-      <div className="relative mx-auto max-w-7xl px-3 pb-10 pt-3 sm:px-6 sm:pt-5">
-        {/* Frosted Glass HUD */}
+      <div className="relative mx-auto max-w-5xl px-2 pb-2 pt-2 sm:px-4 sm:pt-3">
+        {/* Compact Frosted Glass HUD */}
         <div
-          className="glass-hud relative z-30 rounded-2xl border p-1.5"
+          className="glass-hud relative z-30 rounded-2xl border px-2 py-1.5 sm:px-3"
           style={{ background: visual.hudBg, borderColor: visual.hudBorder }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/15 px-2.5 py-2 sm:px-3.5">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => onExit("home")}
+                aria-label="خانه"
+                title="خانه"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 text-cream backdrop-blur transition hover:bg-white/20"
+              >
+                <HomeIcon className="h-3.5 w-3.5" />
+              </button>
               <button
                 onClick={() => onExit("chapters")}
-                className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1.5 font-body text-[10px] font-bold text-cream backdrop-blur transition hover:bg-white/20"
+                aria-label="نقشهٔ فصل"
+                title="نقشهٔ فصل"
+                className="flex h-8 shrink-0 items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 font-body text-[10px] font-bold text-cream backdrop-blur transition hover:bg-white/20"
               >
                 <ArrowIcon className="h-3.5 w-3.5 rotate-180" />
-                <span className="hidden sm:inline">نقشهٔ فصل</span>
+                <span className="hidden sm:inline">فصل‌ها</span>
               </button>
-              <CoinChip amount={progress.coins} className="scale-90" onClick={() => onOpenShop("gifts")} label="فروشگاه و سکه" />
+              <CoinChip amount={progress.coins} className="scale-[0.82] origin-right sm:scale-90" onClick={() => onOpenShop("gifts")} label="فروشگاه و سکه" />
             </div>
 
-            <div className="order-first flex w-full flex-col items-center justify-center sm:order-none sm:w-auto">
-              <div className="flex items-center gap-2">
-                <span
-                  className="rounded-full border px-2 py-0.5 font-body text-[9px] font-bold"
-                  style={{
-                    color: visual.accentText,
-                    background: visual.accentBadgeBg,
-                    borderColor: visual.accentBadgeBorder,
-                  }}
-                >
-                  {visual.label}
-                </span>
-                <span className="font-body text-[9px] font-bold text-cream/85">{chapter.title}</span>
-                <span className="h-2.5 w-px bg-white/25" />
-                <span className="font-body text-[9px] text-cream/70">مرحلهٔ {fa(level.index)}</span>
-              </div>
-              <div className="font-display text-lg leading-tight drop-shadow-sm sm:text-xl" style={{ color: visual.accentText }}>
+            <div className="min-w-0 flex-1 text-center">
+              <div className="truncate font-display text-base leading-none drop-shadow-sm sm:text-lg" style={{ color: visual.accentText }}>
                 {level.title}
               </div>
+              <div className="mt-0.5 truncate font-body text-[9px] text-cream/75">
+                {chapter.title} · مرحلهٔ {fa(level.index)}
+              </div>
             </div>
 
-            <div className="relative flex items-center gap-1.5">
+            <div className="relative flex items-center gap-1">
               <button
                 onClick={() => onOpenShop("items")}
-                className="flex items-center gap-1 rounded-full border border-white/20 bg-white/12 px-2.5 py-1.5 font-body text-[10px] font-bold text-cream backdrop-blur transition hover:bg-white/22"
+                aria-label="فروشگاه"
                 title="فروشگاه"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/20 bg-white/12 text-cream backdrop-blur transition hover:bg-white/22 sm:flex sm:w-auto sm:gap-1 sm:px-2.5"
               >
                 <ShopIcon className="h-3.5 w-3.5" style={{ color: visual.accentText }} />
-                <span className="hidden xs:inline">فروشگاه</span>
+                <span className="hidden font-body text-[10px] font-bold sm:inline">فروشگاه</span>
               </button>
-              <button
-                onClick={useHint}
-                className="flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-body text-[10px] font-bold transition hover:brightness-110"
-                style={{
-                  borderColor: visual.accentBadgeBorder,
-                  background: visual.accentBadgeBg,
-                  color: visual.accentText,
-                }}
-                title="چراغ راهنما"
-              >
-                <LanternIcon className="h-3.5 w-3.5" />
-                <span className="hidden xs:inline">راهنما</span>
-                {progress.inventory.hints > 0 ? (
-                  <span className="rounded-full bg-gold px-1.5 text-[9px] font-extrabold text-[#3a230e]">
-                    {fa(progress.inventory.hints)}
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-0.5 text-[9px] opacity-90">
-                    {fa(HINT_COST)} <CoinIcon className="h-3 w-3" />
-                  </span>
-                )}
-              </button>
-
-              {/* Audio quick toggles + volume popover trigger */}
               <button
                 onClick={() => setAudioMenuOpen((v) => !v)}
                 aria-label="تنظیمات صدا و موسیقی"
+                title="تنظیمات صدا و موسیقی"
                 className={cn(
-                  "grid h-8 w-8 place-items-center rounded-full border backdrop-blur transition",
+                  "grid h-8 w-8 shrink-0 place-items-center rounded-full border backdrop-blur transition",
                   sound || music
                     ? "border-white/25 bg-white/15 text-cream hover:bg-white/25"
                     : "border-white/15 bg-black/20 text-cream/40"
@@ -741,7 +707,7 @@ export function GameScreen({
 
               {audioMenuOpen && (
                 <div
-                  className="glass-panel animate-pop absolute left-0 top-11 z-50 w-64 rounded-2xl border p-4 text-cream"
+                  className="glass-panel animate-pop absolute left-0 top-10 z-50 w-64 rounded-2xl border p-4 text-cream"
                   style={{ background: visual.hudBg, borderColor: visual.hudBorder }}
                 >
                   <div className="mb-3 flex items-center justify-between">
@@ -756,7 +722,6 @@ export function GameScreen({
                     </button>
                   </div>
 
-                  {/* Music row */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1.5 font-body text-[10px] font-bold">
@@ -785,7 +750,6 @@ export function GameScreen({
 
                   <div className="my-3 h-px bg-white/10" />
 
-                  {/* SFX row */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1.5 font-body text-[10px] font-bold">
@@ -817,504 +781,367 @@ export function GameScreen({
           </div>
         </div>
 
-        <div className="mt-3.5 grid gap-3.5 lg:grid-cols-[1.58fr_1fr]">
-          {/* Board + circular connecting tray */}
-          <div className="space-y-3.5">
-            {/* Frosted Glass Crossword Board Card */}
-            <div
-              className="glass-panel relative rounded-[26px] border p-1.5"
-              style={{ background: visual.glassPanelBg, borderColor: visual.glassPanelBorder }}
-            >
-              <div
-                className="rounded-[20px] border border-white/10 p-2.5 sm:p-3.5"
-                style={{ background: visual.glassInnerBg }}
-              >
-                <div className="mb-2.5 flex items-center justify-between px-1">
-                  <div className="flex items-center gap-1.5 font-body text-[10px] font-bold" style={{ color: visual.accentText }}>
-                    <SparkleIcon className="h-3.5 w-3.5" />
-                    جدولِ واژه‌ها
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-body text-[10px] font-semibold text-cream/75">
-                      {fa(solvedCount)} از {fa(total)} واژه
-                    </span>
-                    <div className="h-2 w-20 overflow-hidden rounded-full border border-white/15 bg-black/25">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${total ? (solvedCount / total) * 100 : 0}%`,
-                          background: visual.progressBar,
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div
-                  className={cn(
-                    "relative overflow-hidden rounded-2xl border p-2.5 shadow-inner sm:p-4",
-                    shake && "animate-shake"
-                  )}
-                  style={{
-                    background: visual.boardFrameBg,
-                    borderColor: visual.boardFrameBorder,
-                  }}
-                >
-                  <span className="pointer-events-none absolute right-1.5 top-1.5 h-7 w-7 opacity-40" style={{ color: visual.accentText }}>
-                    <CornerFlourish className="h-full w-full" />
-                  </span>
-                  <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-7 w-7 rotate-180 opacity-40" style={{ color: visual.accentText }}>
-                    <CornerFlourish className="h-full w-full" />
-                  </span>
-
-                  <div className="relative flex justify-center overflow-x-auto py-1">
-                    <div
-                      className="grid gap-1 sm:gap-1.5"
-                      style={{
-                        gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))`,
-                        width: `min(100%, ${layout.cols * cellMaxRem}rem)`,
-                      }}
-                    >
-                      {Array.from({ length: layout.rows }).map((_, row) =>
-                        Array.from({ length: layout.cols }).map((__, col) => {
-                          const key = cellKey(row, col);
-                          const cell = layout.cells.get(key);
-                          if (!cell) return <div key={key} className="aspect-square" aria-hidden="true" />;
-                          const inSolved = cell.wordIds.some((id) => solved.has(id));
-                          const inFlashed = flashWordId !== null && cell.wordIds.includes(flashWordId);
-                          const inSelected = selectedWord ? cell.wordIds.includes(selectedWord.id) && !inSolved : false;
-                          const isRevealed = revealed.has(key);
-                          const showLetter = inSolved || isRevealed;
-                          const hinted = hintKeys.has(key);
-
-                          return (
-                            <button
-                              key={key}
-                              onClick={() => handleCellClick(row, col)}
-                              style={{
-                                background: inSolved
-                                  ? visual.cellFoundBg
-                                  : inSelected
-                                    ? visual.cellSelectedBg
-                                    : visual.cellEmptyBg,
-                                borderColor: inSolved
-                                  ? visual.cellFoundBorder
-                                  : inSelected
-                                    ? visual.cellSelectedBorder
-                                    : visual.cellEmptyBorder,
-                                color: visual.cellFoundText,
-                              }}
-                              className={cn(
-                                "group relative flex aspect-square items-center justify-center rounded-[7px] border text-[clamp(12px,2.5vw,21px)] font-bold sm:rounded-[10px]",
-                                inSolved ? "tile-3d-found scale-[1.01]" : "tile-3d hover:-translate-y-0.5 hover:brightness-105",
-                                !showLetter && inSelected && "border-dashed",
-                                hinted && "ring-2 ring-amber-300/70",
-                                inFlashed && "cell-already-pulse"
-                              )}
-                            >
-                              {showLetter ? (
-                                <span
-                                  className={cn(
-                                    "font-display animate-pop leading-none",
-                                    isRevealed && !inSolved && "opacity-75"
-                                  )}
-                                >
-                                  {cell.letter}
-                                </span>
-                              ) : (
-                                <span
-                                  className={cn(
-                                    "h-1.5 w-1.5 rounded-full transition",
-                                    inSelected ? "scale-125 bg-black/35" : "bg-black/15"
-                                  )}
-                                />
-                              )}
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
+        {/* Main tight layout: Unified Board + Wheel card right next to the clean Word List */}
+        <div className="mt-2 grid gap-2 lg:grid-cols-[minmax(0,1fr)_248px] lg:items-start">
+          {/* Unified Board + Preview + Circular Wheel inside ONE compact frosted Glass panel */}
+          <div
+            className="glass-panel relative rounded-[22px] border p-2 sm:p-2.5"
+            style={{ background: visual.glassPanelBg, borderColor: visual.glassPanelBorder }}
+          >
+            {/* Compact progress bar */}
+            <div className="mb-1.5 flex items-center justify-between px-1">
+              <div className="flex items-center gap-1.5 font-body text-[10px] font-bold" style={{ color: visual.accentText }}>
+                <SparkleIcon className="h-3 w-3" />
+                <span>جدولِ واژه‌ها</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-body text-[10px] font-bold text-cream/85">
+                  {fa(solvedCount)}/{fa(total)}
+                </span>
+                <div className="h-1.5 w-16 overflow-hidden rounded-full border border-white/15 bg-black/25">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{
+                      width: `${total ? (solvedCount / total) * 100 : 0}%`,
+                      background: visual.progressBar,
+                    }}
+                  />
                 </div>
               </div>
             </div>
 
-            {/* Frosted Glass Circular Letter Tray Card */}
+            {/* Compact Crossword Grid */}
             <div
-              className="glass-panel relative rounded-[26px] border p-3 sm:p-4"
-              style={{ background: visual.glassPanelBg, borderColor: visual.glassPanelBorder }}
+              className={cn(
+                "relative overflow-hidden rounded-xl border p-1.5 shadow-inner sm:p-2.5",
+                shake && "animate-shake"
+              )}
+              style={{
+                background: visual.boardFrameBg,
+                borderColor: visual.boardFrameBorder,
+              }}
             >
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-1.5 font-body text-[10px] font-bold text-cream/90">
-                  <TeaIcon className="h-3.5 w-3.5" style={{ color: visual.accentText }} />
-                  سینی حروف
-                  <span
-                    className="rounded-full border px-2 py-0.5 text-[8px] font-bold"
-                    style={{
-                      color: visual.accentText,
-                      background: visual.accentBadgeBg,
-                      borderColor: visual.accentBadgeBorder,
-                    }}
-                  >
-                    بکش و وصل کن
-                  </span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={removeLastLetter}
-                    disabled={!hasSelection}
-                    className={cn(
-                      "flex items-center gap-1 font-body text-[9px] font-bold transition",
-                      hasSelection ? "text-cream/85 hover:text-white" : "cursor-default text-cream/30"
-                    )}
-                  >
-                    <BackspaceIcon className="h-3.5 w-3.5" /> پاک کن
-                  </button>
-                  <button
-                    onClick={resetSelection}
-                    disabled={!hasSelection}
-                    className={cn(
-                      "font-body text-[9px] font-bold transition",
-                      hasSelection ? "text-cream/70 hover:text-white" : "cursor-default text-cream/30"
-                    )}
-                  >
-                    از نو
-                  </button>
-                </div>
-              </div>
+              <span className="pointer-events-none absolute right-1 top-1 h-5 w-5 opacity-35" style={{ color: visual.accentText }}>
+                <CornerFlourish className="h-full w-full" />
+              </span>
+              <span className="pointer-events-none absolute bottom-1 left-1 h-5 w-5 rotate-180 opacity-35" style={{ color: visual.accentText }}>
+                <CornerFlourish className="h-full w-full" />
+              </span>
 
-              {/* Floating translucent word preview pill */}
-              <div className="mt-3 flex min-h-[48px] items-center justify-center">
-                {previewText ? (
-                  <div
-                    data-testid="word-preview-pill"
-                    className={cn(
-                      "word-preview-pill inline-flex max-w-full items-center gap-2 rounded-full border px-4 py-1.5 backdrop-blur-md transition-all duration-150 sm:px-5",
-                      feedback === "success"
-                        ? "scale-105 border-emerald-200 bg-gradient-to-l from-emerald-600/90 to-teal-700/90 text-white"
-                        : feedback === "already"
-                          ? "border-amber-300 bg-amber-100/95 text-ink"
-                          : feedback === "error"
-                            ? "border-rose-300 bg-rose-700/90 text-cream animate-shake"
-                            : "border-white/50 bg-white/90 text-teal-deep shadow-lg"
-                    )}
-                  >
-                    {showClickActions && selectedSlots.length >= 2 && (
-                      <button
-                        type="button"
-                        onClick={() => submitSlots(selectedSlots)}
-                        data-testid="preview-submit-btn"
-                        aria-label="بررسی واژه"
-                        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-teal text-cream shadow transition hover:bg-teal-deep active:scale-95"
-                      >
-                        <CheckIcon className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-
-                    <span
-                      dir="rtl"
-                      className={cn(
-                        "font-display tracking-normal",
-                        feedback === "already" ? "text-lg" : "text-2xl leading-tight sm:text-[1.75rem]"
-                      )}
-                    >
-                      {previewText}
-                    </span>
-
-                    {showClickActions && (
-                      <button
-                        type="button"
-                        onClick={removeLastLetter}
-                        aria-label="پاک کردن حرف آخر"
-                        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink/8 text-ink-soft transition hover:bg-ink/15 hover:text-ink"
-                      >
-                        <BackspaceIcon className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 rounded-full border border-white/15 bg-black/25 px-4 py-1.5 font-body text-[10px] text-cream/70 backdrop-blur-sm">
-                    <SparkleIcon className="h-3 w-3 opacity-80" style={{ color: visual.accentText }} />
-                    {selectedWord
-                      ? `حرف‌ها را وصل کن · راهنما: ${fa(selectedWord.word.length)} حرفی ${selectedWord.dir === "across" ? "افقی" : "عمودی"}`
-                      : "حرف‌ها را داخل سینی به هم وصل کن"}
-                  </div>
-                )}
-              </div>
-
-              {/* Circular wheel stage with atmospheric halo */}
-              <div className="relative mt-2 flex flex-col items-center gap-3 sm:flex-row sm:items-end sm:justify-center sm:gap-5">
+              <div className="relative flex justify-center overflow-x-auto">
                 <div
-                  className="pointer-events-none absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
-                  style={{ background: visual.trayStageGlow }}
-                />
+                  className="grid gap-[3px] sm:gap-1"
+                  style={{
+                    gridTemplateColumns: `repeat(${layout.cols}, ${boardCellSize})`,
+                    gridAutoRows: boardCellSize,
+                  }}
+                >
+                  {Array.from({ length: layout.rows }).map((_, row) =>
+                    Array.from({ length: layout.cols }).map((__, col) => {
+                      const key = cellKey(row, col);
+                      const cell = layout.cells.get(key);
+                      if (!cell) return <div key={key} aria-hidden="true" />;
+                      const inSolved = cell.wordIds.some((id) => solved.has(id));
+                      const inFlashed = flashWordId !== null && cell.wordIds.includes(flashWordId);
+                      const inSelected = selectedWord ? cell.wordIds.includes(selectedWord.id) && !inSolved : false;
+                      const isRevealed = revealed.has(key);
+                      const showLetter = inSolved || isRevealed;
+                      const hinted = hintKeys.has(key);
 
+                      return (
+                        <button
+                          key={key}
+                          onClick={() => handleCellClick(row, col)}
+                          style={{
+                            background: inSolved
+                              ? visual.cellFoundBg
+                              : inSelected
+                                ? visual.cellSelectedBg
+                                : visual.cellEmptyBg,
+                            borderColor: inSolved
+                              ? visual.cellFoundBorder
+                              : inSelected
+                                ? visual.cellSelectedBorder
+                                : visual.cellEmptyBorder,
+                            color: visual.cellFoundText,
+                          }}
+                          className={cn(
+                            "group relative flex items-center justify-center rounded-[5px] border text-[clamp(12px,2.6vh,20px)] font-bold sm:rounded-[7px]",
+                            inSolved ? "tile-3d-found scale-[1.01]" : "tile-3d hover:-translate-y-0.5 hover:brightness-105",
+                            !showLetter && inSelected && "border-dashed",
+                            hinted && "ring-2 ring-amber-300/70",
+                            inFlashed && "cell-already-pulse"
+                          )}
+                        >
+                          {showLetter ? (
+                            <span
+                              className={cn(
+                                "font-display animate-pop leading-none",
+                                isRevealed && !inSolved && "opacity-75"
+                              )}
+                            >
+                              {cell.letter}
+                            </span>
+                          ) : (
+                            <span
+                              className={cn(
+                                "h-1 w-1 rounded-full transition sm:h-1.5 sm:w-1.5",
+                                inSelected ? "scale-125 bg-black/35" : "bg-black/15"
+                              )}
+                            />
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Live word preview pill nestled tightly right between the board and the wheel */}
+            <div className="mt-1.5 flex min-h-[36px] items-center justify-center gap-2">
+              {previewText ? (
+                <div
+                  data-testid="word-preview-pill"
+                  className={cn(
+                    "word-preview-pill inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 backdrop-blur-md transition-all duration-150 sm:px-4",
+                    feedback === "success"
+                      ? "scale-105 border-emerald-200 bg-gradient-to-l from-emerald-600/90 to-teal-700/90 text-white"
+                      : feedback === "already"
+                        ? "border-amber-300 bg-amber-100/95 text-ink"
+                        : feedback === "error"
+                          ? "border-rose-300 bg-rose-700/90 text-cream animate-shake"
+                          : "border-white/50 bg-white/92 text-teal-deep shadow-lg"
+                  )}
+                >
+                  {showClickActions && selectedSlots.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => submitSlots(selectedSlots)}
+                      data-testid="preview-submit-btn"
+                      aria-label="بررسی واژه"
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-teal text-cream shadow transition hover:bg-teal-deep active:scale-95"
+                    >
+                      <CheckIcon className="h-3 w-3" />
+                    </button>
+                  )}
+
+                  <span
+                    dir="rtl"
+                    className={cn(
+                      "font-display tracking-normal",
+                      feedback === "already" ? "text-base" : "text-xl leading-none sm:text-2xl"
+                    )}
+                  >
+                    {previewText}
+                  </span>
+
+                  {showClickActions && (
+                    <button
+                      type="button"
+                      onClick={removeLastLetter}
+                      aria-label="پاک کردن حرف آخر"
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink/8 text-ink-soft transition hover:bg-ink/15 hover:text-ink"
+                    >
+                      <BackspaceIcon className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-full border border-white/15 bg-black/20 px-3 py-1 font-body text-[10px] text-cream/75 backdrop-blur-sm">
+                  {selectedWord
+                    ? `واژهٔ ${fa(selectedWord.word.length)} حرفی ${selectedWord.dir === "across" ? "افقی" : "عمودی"}`
+                    : "حروف را بکش و وصل کن"}
+                </div>
+              )}
+
+              {hasSelection && (
+                <button
+                  type="button"
+                  onClick={resetSelection}
+                  className="rounded-full border border-white/15 bg-black/20 px-2.5 py-1 font-body text-[9px] font-bold text-cream/75 transition hover:bg-white/15 hover:text-white"
+                >
+                  پاک
+                </button>
+              )}
+            </div>
+
+            {/* Circular Letter Tray tightly under the preview pill — flanking controls on the sides, NOTHING below! */}
+            <div className="relative mt-1 flex items-center justify-center gap-2 sm:gap-4">
+              <div
+                className="pointer-events-none absolute left-1/2 top-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
+                style={{ background: visual.trayStageGlow }}
+              />
+
+              {/* Right flank (RTL start): Shuffle & Tray Theme */}
+              <div className="relative flex w-12 shrink-0 flex-col gap-2 sm:w-14">
                 <button
                   type="button"
                   onClick={shuffleTray}
-                  className="relative hidden h-[78px] w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border border-white/25 bg-white/12 px-1 py-2 text-cream shadow-lg backdrop-blur-md transition hover:bg-white/20 active:translate-y-0.5 sm:flex"
+                  title="چرخاندن حروف"
+                  aria-label="چرخاندن حروف"
+                  className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/25 bg-white/12 px-1 py-2 text-cream shadow backdrop-blur-md transition hover:bg-white/20 active:translate-y-0.5"
                 >
-                  <span className="grid h-8 w-8 place-items-center rounded-full border border-white/25 bg-black/20">
-                    <ShuffleIcon className="h-4 w-4" />
-                  </span>
-                  <span className="font-body text-[9px] font-bold">بچرخون</span>
-                </button>
-
-                <div className="relative w-full max-w-[316px]">
-                  <CircularLetterTray
-                    tiles={tray}
-                    selectedSlots={selectedSlots}
-                    feedback={feedback}
-                    shuffleSpinKey={shuffleSpinKey}
-                    theme={progress.activeTheme}
-                    disabled={completed}
-                    onChangePath={setSelectedSlots}
-                    onStartGesture={handleStartGesture}
-                    onSubmitPath={submitSlots}
-                    onSlotAdded={() => audio.ping("place")}
-                    onBacktrack={() => audio.ping("click")}
-                    onShuffle={shuffleTray}
-                  />
-                </div>
-
-                <div className="relative flex w-full items-center justify-center gap-3 sm:w-auto sm:flex-col">
-                  <button
-                    type="button"
-                    onClick={shuffleTray}
-                    className="flex h-11 flex-1 max-w-[140px] items-center justify-center gap-1.5 rounded-2xl border border-white/25 bg-white/12 px-3 text-cream shadow backdrop-blur-md transition hover:bg-white/20 active:translate-y-0.5 sm:hidden"
-                  >
-                    <ShuffleIcon className="h-4 w-4" />
-                    <span className="font-body text-[10px] font-bold">بچرخون</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={useHint}
-                    className="flex h-11 flex-1 max-w-[140px] items-center justify-center gap-1.5 rounded-2xl border border-[#8e611b]/70 bg-gradient-to-b from-[#f7dfa7] to-[#d9a84e] px-3 text-[#402709] shadow-[inset_0_1px_0_rgba(255,255,255,.7),0_5px_0_#8e611b,0_10px_18px_-8px_rgba(0,0,0,.6)] transition hover:brightness-105 active:translate-y-0.5 sm:h-[78px] sm:w-[72px] sm:flex-none sm:flex-col sm:gap-1 sm:px-1 sm:py-2"
-                  >
-                    <span className="grid h-6 w-6 place-items-center rounded-full border border-[#a9761f]/40 bg-[#fff4d6]/60 sm:h-8 sm:w-8">
-                      <LanternIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                    </span>
-                    <span className="font-body text-[10px] font-extrabold sm:text-[9px]">راهنما</span>
-                    {progress.inventory.hints > 0 ? (
-                      <span className="rounded-full bg-[#3a230e] px-1.5 font-body text-[9px] font-bold text-gold-light">
-                        {fa(progress.inventory.hints)}×
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-0.5 font-body text-[9px] font-bold">
-                        {fa(HINT_COST)} <CoinIcon className="h-2.5 w-2.5" />
-                      </span>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Power-ups bar */}
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={useRevealWord}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 font-body text-[10px] font-bold text-cream backdrop-blur-sm transition hover:bg-white/20"
-                >
-                  <ScrollIcon className="h-3.5 w-3.5" style={{ color: visual.accentText }} />
-                  <span>کشف واژه</span>
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 text-[9px] font-extrabold",
-                      progress.inventory.revealWords > 0 ? "bg-gold text-[#3a230e]" : "bg-white/15 text-cream/75"
-                    )}
-                  >
-                    {progress.inventory.revealWords > 0 ? fa(progress.inventory.revealWords) : "خرید"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={useFirstLetters}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 font-body text-[10px] font-bold text-cream backdrop-blur-sm transition hover:bg-white/20"
-                >
-                  <SparkleIcon className="h-3.5 w-3.5" style={{ color: visual.accentText }} />
-                  <span>نور سرآغاز</span>
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 text-[9px] font-extrabold",
-                      progress.inventory.firstLetters > 0 ? "bg-gold text-[#3a230e]" : "bg-white/15 text-cream/75"
-                    )}
-                  >
-                    {progress.inventory.firstLetters > 0 ? fa(progress.inventory.firstLetters) : "خرید"}
-                  </span>
+                  <ShuffleIcon className="h-4 w-4" />
+                  <span className="font-body text-[8px] font-bold">بچرخون</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenShop("themes")}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-3 py-1.5 font-body text-[10px] font-bold text-cream/85 backdrop-blur-sm transition hover:bg-white/15"
+                  title="پوستهٔ سینی"
+                  aria-label="پوستهٔ سینی"
+                  className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/20 bg-black/25 px-1 py-2 text-cream/90 shadow backdrop-blur-md transition hover:bg-white/15"
                 >
-                  <ShopIcon className="h-3.5 w-3.5" style={{ color: visual.accentText }} />
-                  <span>پوستهٔ سینی</span>
+                  <ShopIcon className="h-4 w-4" style={{ color: visual.accentText }} />
+                  <span className="font-body text-[8px] font-bold">پوسته</span>
                 </button>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-body text-[9px] text-cream/60">
-                <span className="flex items-center gap-1">
-                  <CheckIcon className="h-3 w-3 opacity-80" style={{ color: visual.accentText }} /> انگشت یا نشانگر را بین حروف بکش و رها کن
-                </span>
-                <span className="flex items-center gap-1">
-                  <KeyIcon className="h-3 w-3 opacity-80" style={{ color: visual.accentText }} /> یا تایپ کن و با Enter ثبت کن
-                </span>
+              {/* Circular Wheel — tight & crisp */}
+              <div className="relative w-full max-w-[218px] sm:max-w-[248px]">
+                <CircularLetterTray
+                  tiles={tray}
+                  selectedSlots={selectedSlots}
+                  feedback={feedback}
+                  shuffleSpinKey={shuffleSpinKey}
+                  theme={progress.activeTheme}
+                  disabled={completed}
+                  onChangePath={setSelectedSlots}
+                  onStartGesture={handleStartGesture}
+                  onSubmitPath={submitSlots}
+                  onSlotAdded={() => audio.ping("place")}
+                  onBacktrack={() => audio.ping("click")}
+                  onShuffle={shuffleTray}
+                />
+              </div>
+
+              {/* Left flank (RTL end): Hint, Reveal Word & First Letters */}
+              <div className="relative flex w-12 shrink-0 flex-col gap-1.5 sm:w-14">
+                <button
+                  type="button"
+                  onClick={useHint}
+                  title="چراغ راهنما"
+                  aria-label="چراغ راهنما"
+                  className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[#8e611b]/70 bg-gradient-to-b from-[#f7dfa7] to-[#d9a84e] px-1 py-1.5 text-[#402709] shadow-[inset_0_1px_0_rgba(255,255,255,.7),0_3px_0_#8e611b] transition hover:brightness-105 active:translate-y-0.5"
+                >
+                  <LanternIcon className="h-3.5 w-3.5" />
+                  <span className="font-body text-[8px] font-extrabold">راهنما</span>
+                  <span className="rounded-full bg-[#3a230e] px-1 font-body text-[7px] font-bold text-gold-light">
+                    {progress.inventory.hints > 0 ? `${fa(progress.inventory.hints)}×` : fa(HINT_COST)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={useRevealWord}
+                  title="کشف یک واژه"
+                  aria-label="کشف یک واژه"
+                  className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/20 bg-white/12 px-1 py-1.5 text-cream shadow backdrop-blur-md transition hover:bg-white/20"
+                >
+                  <ScrollIcon className="h-3.5 w-3.5" style={{ color: visual.accentText }} />
+                  <span className="font-body text-[8px] font-bold">کشف</span>
+                  {progress.inventory.revealWords > 0 && (
+                    <span className="rounded-full bg-gold px-1 font-body text-[7px] font-extrabold text-[#3a230e]">
+                      {fa(progress.inventory.revealWords)}×
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={useFirstLetters}
+                  title="نور سرآغاز"
+                  aria-label="نور سرآغاز"
+                  className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/20 bg-white/12 px-1 py-1.5 text-cream shadow backdrop-blur-md transition hover:bg-white/20"
+                >
+                  <SparkleIcon className="h-3.5 w-3.5" style={{ color: visual.accentText }} />
+                  <span className="font-body text-[8px] font-bold">سرآغاز</span>
+                  {progress.inventory.firstLetters > 0 && (
+                    <span className="rounded-full bg-gold px-1 font-body text-[7px] font-extrabold text-[#3a230e]">
+                      {fa(progress.inventory.firstLetters)}×
+                    </span>
+                  )}
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Side panel */}
-          <div className="space-y-3.5">
-            {/* Landmark Character Glass Card */}
-            <div
-              className="relative overflow-hidden rounded-[26px] border shadow-[0_22px_44px_-26px_rgba(0,0,0,.7)] backdrop-blur-md"
-              style={{ background: visual.sideCardBg, borderColor: visual.sideCardBorder }}
-            >
-              <div className="relative h-[195px] overflow-hidden sm:h-[225px]">
-                <img src={chapter.image} alt={chapter.place} className="h-full w-full object-cover object-center transition-transform duration-700 hover:scale-105" />
-                <div
-                  className="absolute inset-0"
-                  style={{ background: `linear-gradient(to top, ${visual.sideCardBg} 2%, transparent 62%, rgba(0,0,0,0.35) 100%)` }}
-                />
-                <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full border border-white/30 bg-black/45 px-2.5 py-1 font-body text-[9px] font-bold text-cream backdrop-blur-md">
-                  <TeaIcon className="h-3 w-3" style={{ color: visual.accentText }} /> یارِ این سفر
-                </div>
-                <div className="absolute inset-x-3 bottom-0 flex items-end justify-between gap-2">
-                  <div>
-                    <div className="font-display text-2xl leading-none" style={{ color: visual.sideCardText }}>
-                      {chapter.character.name}
-                    </div>
-                    <div className="mt-1 flex items-center gap-1 font-body text-[9px] font-semibold text-ink-soft/85">
-                      <MapIcon className="h-3 w-3" /> {chapter.place}
-                    </div>
-                  </div>
-                  <button
-                    onClick={nextBubbleLine}
-                    className="rounded-full border border-black/15 bg-white/80 px-2.5 py-1 font-body text-[9px] font-bold backdrop-blur transition hover:bg-white"
-                    style={{ color: visual.sideCardText }}
-                  >
-                    جملهٔ تازه
-                  </button>
-                </div>
+          {/* Clean Word List Glass Panel — NOTHING below the words */}
+          <div
+            className="glass-panel rounded-[22px] border p-2.5 sm:p-3"
+            style={{ background: visual.glassPanelBg, borderColor: visual.glassPanelBorder }}
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <div className="flex items-center gap-1.5 font-body text-[10px] font-bold" style={{ color: visual.accentText }}>
+                <SparkleIcon className="h-3.5 w-3.5" /> واژه‌های مرحله
               </div>
-              <div className="relative p-3 pt-4">
-                <div className="speech-bubble relative min-h-[60px] rounded-xl px-3.5 py-2.5">
-                  <p className="font-body text-[11px] leading-6 text-ink-soft">{bubble}</p>
-                </div>
-              </div>
+              <span className="rounded-full border border-white/15 bg-black/25 px-2 py-0.5 font-body text-[9px] font-bold text-cream/85">
+                {fa(solvedCount)}/{fa(total)}
+              </span>
             </div>
-
-            {/* Word List Glass Panel */}
-            <div
-              className="glass-panel rounded-[26px] border p-3.5"
-              style={{ background: visual.glassPanelBg, borderColor: visual.glassPanelBorder }}
-            >
-              <div className="mb-2.5 flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-body text-[10px] font-bold" style={{ color: visual.accentText }}>
-                  <SparkleIcon className="h-3.5 w-3.5" /> واژه‌های این مرحله
-                </div>
-                <span className="rounded-full border border-white/15 bg-black/25 px-2.5 py-0.5 font-body text-[9px] font-bold text-cream/80">
-                  {fa(solvedCount)}/{fa(total)}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
-                {layout.placed.map((word) => {
-                  const done = solved.has(word.id);
-                  const active = selectedWord?.id === word.id;
-                  const flashed = flashWordId === word.id;
-                  return (
-                    <button
-                      key={word.id}
-                      data-word={word.word}
-                      data-solved={done ? "1" : "0"}
-                      onClick={() => selectWord(word.id)}
-                      disabled={done}
-                      style={
-                        !done && active
-                          ? { background: visual.wordActiveBg, borderColor: visual.wordActiveBorder }
-                          : undefined
-                      }
-                      className={cn(
-                        "flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-right backdrop-blur-sm transition",
-                        done
-                          ? flashed
-                            ? "border-amber-300 bg-amber-300/35 shadow-[0_0_16px_rgba(244,217,150,0.45)]"
-                            : "border-white/20 bg-white/12"
-                          : active
-                            ? "shadow-[inset_0_1px_0_rgba(255,255,255,.2)]"
-                            : "border-white/10 bg-black/20 hover:border-white/30 hover:bg-white/10"
-                      )}
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className={cn(
-                            "grid h-6 w-6 shrink-0 place-items-center rounded-full text-[9px] font-bold",
-                            done
-                              ? "bg-gold text-[#3a230e]"
-                              : active
-                                ? "bg-white/25 text-white"
-                                : "bg-white/10 text-cream/65"
-                          )}
-                        >
-                          {done ? <CheckIcon className="h-3 w-3" /> : fa(word.word.length)}
-                        </span>
-                        <div className="min-w-0">
-                          {done ? (
-                            <div className="font-display text-sm" style={{ color: visual.accentText }}>
-                              {word.word}
-                            </div>
-                          ) : (
-                            <div className="font-body text-xs font-bold tracking-[0.18em] text-cream/60">
-                              {Array.from(word.word).map((_, index) => (
-                                <span key={index} className="inline-block w-2.5">
-                                  •
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                          <div className="font-body text-[8px] text-cream/55">
-                            {word.dir === "across" ? "افقی" : "عمودی"} · {fa(word.word.length)} حرف
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-1">
+              {layout.placed.map((word) => {
+                const done = solved.has(word.id);
+                const active = selectedWord?.id === word.id;
+                const flashed = flashWordId === word.id;
+                return (
+                  <button
+                    key={word.id}
+                    data-word={word.word}
+                    data-solved={done ? "1" : "0"}
+                    onClick={() => selectWord(word.id)}
+                    disabled={done}
+                    style={
+                      !done && active
+                        ? { background: visual.wordActiveBg, borderColor: visual.wordActiveBorder }
+                        : undefined
+                    }
+                    className={cn(
+                      "flex items-center justify-between gap-2 rounded-xl border px-2 py-1.5 text-right backdrop-blur-sm transition",
+                      done
+                        ? flashed
+                          ? "border-amber-300 bg-amber-300/35 shadow-[0_0_16px_rgba(244,217,150,0.45)]"
+                          : "border-white/20 bg-white/12"
+                        : active
+                          ? "shadow-[inset_0_1px_0_rgba(255,255,255,.2)]"
+                          : "border-white/10 bg-black/20 hover:border-white/30 hover:bg-white/10"
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "grid h-5 w-5 shrink-0 place-items-center rounded-full text-[8px] font-bold",
+                          done
+                            ? "bg-gold text-[#3a230e]"
+                            : active
+                              ? "bg-white/25 text-white"
+                              : "bg-white/10 text-cream/65"
+                        )}
+                      >
+                        {done ? <CheckIcon className="h-2.5 w-2.5" /> : fa(word.word.length)}
+                      </span>
+                      <div className="min-w-0">
+                        {done ? (
+                          <div className="truncate font-display text-sm leading-tight" style={{ color: visual.accentText }}>
+                            {word.word}
                           </div>
+                        ) : (
+                          <div className="font-body text-[11px] font-bold tracking-[0.14em] text-cream/65">
+                            {Array.from(word.word).map((_, index) => (
+                              <span key={index} className="inline-block w-2">
+                                •
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="font-body text-[8px] leading-tight text-cream/55">
+                          {word.dir === "across" ? "افقی" : "عمودی"}
                         </div>
                       </div>
-                      {!done && (
-                        <span className="font-body text-[8px] font-bold" style={{ color: active ? visual.accentText : "rgba(255,255,255,0.48)" }}>
-                          {active ? "هدف راهنما" : "انتخاب"}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 pt-2 font-body text-[9px] text-cream/65">
-                <span className="flex items-center gap-1">
-                  <CheckIcon className="h-3 w-3 opacity-85" style={{ color: visual.accentText }} /> {fa(solvedCount)} پیدا شد
-                </span>
-                <span className="flex items-center gap-1">
-                  <CoinIcon className="h-3 w-3" /> هر واژه +{fa(perWordCoins)} سکه
-                </span>
-                {isReplayRef.current && (
-                  <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[8px] text-cream/75">مرور مرحله</span>
-                )}
-              </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </div>
-
-        <div className="mt-5 flex items-center justify-center gap-2">
-          <button
-            onClick={() => onExit("home")}
-            className="flex items-center gap-1.5 rounded-full border border-white/20 bg-black/20 px-3.5 py-1.5 font-body text-[10px] text-cream/75 backdrop-blur transition hover:bg-white/15 hover:text-cream"
-          >
-            <HomeIcon className="h-3 w-3" /> خانه
-          </button>
-          <button
-            onClick={() => onExit("chapters")}
-            className="flex items-center gap-1.5 rounded-full border border-white/20 bg-black/20 px-3.5 py-1.5 font-body text-[10px] text-cream/75 backdrop-blur transition hover:bg-white/15 hover:text-cream"
-          >
-            <MapIcon className="h-3 w-3" /> نقشهٔ فصل‌ها
-          </button>
         </div>
       </div>
 
