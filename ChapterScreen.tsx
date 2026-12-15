@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { chapters, getChapter } from "./levels";
+import { getChapterVisualTheme } from "./themeStyles";
 import {
   chapterProgress,
+  getLevelPotentialReward,
   isChapterUnlocked,
   isLevelUnlocked,
   CHAPTER_UNLOCK_COST,
@@ -48,7 +50,9 @@ export function ChapterScreen({
   onHome,
 }: ChapterScreenProps) {
   const chapter = getChapter(chapterId);
+  const visual = useMemo(() => getChapterVisualTheme(chapter.id), [chapter.id]);
   const [confirmUnlock, setConfirmUnlock] = useState(false);
+  const PAGE_SIZE = 30;
   const unlocked = isChapterUnlocked(progress, chapter.id);
   const stats = chapterProgress(progress, chapter.levels.length, chapter.id);
   const complete = stats.done === stats.total;
@@ -59,6 +63,17 @@ export function ChapterScreen({
     chapter.levels.find(
       (level) => isLevelUnlocked(progress, chapter.id, level.index - 1) && !progress.completed[level.id]
     ) ?? chapter.levels[chapter.levels.length - 1];
+
+  const pageCount = Math.ceil(chapter.levels.length / PAGE_SIZE);
+  const defaultPage = Math.max(0, Math.floor((nextLevel.index - 1) / PAGE_SIZE));
+  const [page, setPage] = useState(defaultPage);
+
+  useEffect(() => {
+    setPage(defaultPage);
+  }, [chapter.id, defaultPage]);
+
+  const visibleLevels =
+    chapter.levels.length > PAGE_SIZE ? chapter.levels.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) : chapter.levels;
 
   return (
     <main className="mx-auto max-w-7xl px-4 pb-10 sm:px-8">
@@ -123,9 +138,9 @@ export function ChapterScreen({
         <img
           src={chapter.image}
           alt={chapter.place}
-          className={cn("absolute inset-0 h-full w-full object-cover object-top", !unlocked && "saturate-[.5]")}
+          className={cn("absolute inset-0 h-full w-full object-cover object-center", !unlocked && "saturate-[.5]")}
         />
-        <div className="absolute inset-0 bg-gradient-to-l from-[#06333a]/95 via-[#06333a]/80 to-[#06333a]/25" />
+        <div className="absolute inset-0" style={{ background: visual.backdropGradient }} />
         <div className="leaf-pattern absolute inset-0 opacity-15" />
         <CornerFlourish className="absolute right-3 top-3 z-10 h-12 w-12 text-gold-light/80" />
         <CornerFlourish className="absolute left-3 top-3 z-10 h-12 w-12 rotate-90 text-gold-light/80" />
@@ -138,6 +153,12 @@ export function ChapterScreen({
               </span>
               <span className="rounded-full border border-cream/20 bg-[#042b31]/60 px-3 py-1 font-body text-[10px] text-cream/80">
                 {chapter.place}
+              </span>
+              <span
+                className="rounded-full border px-3 py-1 font-body text-[10px] font-bold"
+                style={{ color: visual.accentText, background: visual.accentBadgeBg, borderColor: visual.accentBadgeBorder }}
+              >
+                {visual.label}
               </span>
               {!unlocked && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-gold-light/40 bg-[#3a2312]/80 px-3 py-1 font-body text-[10px] font-bold text-gold-light">
@@ -262,12 +283,46 @@ export function ChapterScreen({
           </div>
           <div className="flex items-center gap-2 rounded-full border border-[#d6c2a0]/70 bg-[#fff9ec]/80 px-3 py-1.5 font-body text-[10px] font-semibold text-ink-soft">
             <CoinIcon className="h-3.5 w-3.5" />
-            هر واژه سکهٔ تازه + جایزهٔ پایان مرحله
+            {fa(chapter.levels.length)} مرحله · پاداش پلکانی بر اساس دشواری
           </div>
         </div>
 
+        {pageCount > 1 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {Array.from({ length: pageCount }).map((_, idx) => {
+              const from = idx * PAGE_SIZE + 1;
+              const to = Math.min(chapter.levels.length, (idx + 1) * PAGE_SIZE);
+              const doneInPage = chapter.levels
+                .slice(idx * PAGE_SIZE, (idx + 1) * PAGE_SIZE)
+                .filter((lvl) => progress.completed[lvl.id]).length;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setPage(idx)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-body text-[10px] font-bold transition",
+                    page === idx
+                      ? "border-gold-deep/60 bg-teal text-cream shadow"
+                      : "border-[#d6c2a0] bg-[#fffaf0] text-ink-soft hover:border-teal/40 hover:text-teal-deep"
+                  )}
+                >
+                  <span>
+                    مراحل {fa(from)} تا {fa(to)}
+                  </span>
+                  {doneInPage > 0 && (
+                    <span className={cn("rounded-full px-1.5 text-[9px]", page === idx ? "bg-gold text-[#3a230e]" : "bg-teal/10 text-teal-deep")}>
+                      {fa(doneInPage)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {chapter.levels.map((level) => {
+          {visibleLevels.map((level) => {
             const levelUnlocked = isLevelUnlocked(progress, chapter.id, level.index - 1);
             const result = progress.completed[level.id];
             const isNext = level.id === nextLevel.id && levelUnlocked && !result;
@@ -333,7 +388,7 @@ export function ChapterScreen({
                   </span>
                   {levelUnlocked ? (
                     <span className="flex items-center gap-1 font-body text-[9px] font-bold text-gold-deep">
-                      <CoinIcon className="h-3 w-3" /> {level.words.length * 20 + 30}
+                      <CoinIcon className="h-3 w-3" /> {fa(getLevelPotentialReward(chapter.id, level.words.length))}
                     </span>
                   ) : (
                     <LockIcon className="h-3.5 w-3.5 text-ink-soft/40" />

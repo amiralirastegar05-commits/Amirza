@@ -74,6 +74,8 @@ export default function App() {
   useEffect(() => {
     audio.soundOn = progress.sound;
     audio.musicOn = progress.music;
+    audio.setSoundVolume(progress.soundVolume);
+    audio.setMusicVolume(progress.musicVolume);
     if (!progress.music) {
       audio.stopMusic();
       return;
@@ -86,7 +88,7 @@ export default function App() {
     };
     window.addEventListener("pointerdown", arm, { once: true });
     return () => window.removeEventListener("pointerdown", arm);
-  }, [progress.music]);
+  }, [progress.music, progress.musicVolume, progress.sound, progress.soundVolume]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -236,14 +238,25 @@ export default function App() {
     setProgress((previous) => {
       const existing = previous.completed[levelId];
       const bestStars = Math.max(existing?.stars ?? 0, stars);
+      const nextCompleted = {
+        ...previous.completed,
+        [levelId]: { stars: bestStars, completedAt: Date.now() },
+      };
+      // Auto-unlock the next chapter for free as soon as all levels of the current chapter are completed!
+      const chapterId = Number(levelId.split("-")[0]);
+      const ch = getChapter(chapterId);
+      const allDone = ch.levels.every((lvl) => Boolean(nextCompleted[lvl.id]));
+      const nextChapter = chapters.find((item) => item.id === chapterId + 1);
+      const nextUnlocked =
+        allDone && nextChapter && !previous.unlockedChapters.includes(nextChapter.id)
+          ? [...previous.unlockedChapters, nextChapter.id]
+          : previous.unlockedChapters;
       return {
         ...previous,
         coins: previous.coins + bonus,
         lastLevelId: levelId,
-        completed: {
-          ...previous.completed,
-          [levelId]: { stars: bestStars, completedAt: Date.now() },
-        },
+        completed: nextCompleted,
+        unlockedChapters: nextUnlocked,
       };
     });
   };
@@ -299,6 +312,21 @@ export default function App() {
     setProgress((previous) => ({ ...previous, music: next }));
     audio.setMusic(next);
     if (next) notify("موسیقی سنتی روشن شد", "gold");
+  };
+
+  const changeSoundVolume = (value: number) => {
+    const clamped = Math.max(0, Math.min(1, value));
+    setProgress((previous) => ({ ...previous, soundVolume: clamped, sound: clamped > 0 }));
+    audio.setSoundVolume(clamped);
+    audio.soundOn = clamped > 0;
+  };
+
+  const changeMusicVolume = (value: number) => {
+    const clamped = Math.max(0, Math.min(1, value));
+    setProgress((previous) => ({ ...previous, musicVolume: clamped, music: clamped > 0 }));
+    audio.setMusicVolume(clamped);
+    if (clamped > 0 && !audio.musicOn) audio.setMusic(true);
+    else if (clamped === 0) audio.setMusic(false);
   };
 
   const nextLevel = (levelId: string) => {
@@ -380,8 +408,12 @@ export default function App() {
           notify={notify}
           sound={progress.sound}
           music={progress.music}
+          soundVolume={progress.soundVolume}
+          musicVolume={progress.musicVolume}
           onToggleSound={toggleSound}
           onToggleMusic={toggleMusic}
+          onChangeSoundVolume={changeSoundVolume}
+          onChangeMusicVolume={changeMusicVolume}
         />
       )}
 

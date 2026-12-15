@@ -19,6 +19,8 @@ export interface Progress {
   lastLevelId: string;
   sound: boolean;
   music: boolean;
+  soundVolume: number;
+  musicVolume: number;
   inventory: Inventory;
   ownedThemes: TrayThemeId[];
   activeTheme: TrayThemeId;
@@ -29,15 +31,17 @@ export interface Progress {
 const STORAGE_KEY = "vajestan-progress-v2";
 
 export const defaultProgress: Progress = {
-  coins: 2450,
+  coins: 180,
   completed: {},
   unlockedChapters: [1],
   claimedChapters: [],
   lastLevelId: "1-1",
   sound: true,
   music: true,
+  soundVolume: 0.7,
+  musicVolume: 0.45,
   inventory: {
-    hints: 1,
+    hints: 2,
     revealWords: 0,
     firstLetters: 0,
   },
@@ -64,12 +68,16 @@ export function loadProgress(): Progress {
       parsed.ownedThemes?.length ? [...new Set<TrayThemeId>(["copper", ...parsed.ownedThemes])] : ["copper"];
     const activeTheme: TrayThemeId =
       parsed.activeTheme && ownedThemes.includes(parsed.activeTheme) ? parsed.activeTheme : "copper";
+    const clamp01 = (v: unknown, fallback: number) =>
+      typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
     return {
       ...defaultProgress,
       ...parsed,
       completed: parsed.completed ?? {},
       unlockedChapters: parsed.unlockedChapters?.length ? parsed.unlockedChapters : [1],
       claimedChapters: parsed.claimedChapters ?? [],
+      soundVolume: clamp01(parsed.soundVolume, defaultProgress.soundVolume),
+      musicVolume: clamp01(parsed.musicVolume, defaultProgress.musicVolume),
       inventory: {
         hints: parsed.inventory?.hints ?? defaultProgress.inventory.hints,
         revealWords: parsed.inventory?.revealWords ?? 0,
@@ -120,12 +128,48 @@ export function totalStars(progress: Progress) {
   return Object.values(progress.completed).reduce((sum, item) => sum + (item.stars ?? 0), 0);
 }
 
+/**
+ * Balanced tiered coin economy:
+ * Easy (Ch 1–3): 3/word + 10/15/22 completion bonus
+ * Medium (Ch 4–7): 4/word + 16/24/35 bonus
+ * Hard (Ch 8–11): 5/word + 24/36/52 bonus
+ * Expert (Ch 12–15): 6/word + 35/50/75 bonus
+ * Replays give a gentle 1/word and 0 completion bonus (prevents easy coin farming).
+ */
+export function getWordCoinReward(chapterId: number, isReplay: boolean): number {
+  if (isReplay) return 1;
+  if (chapterId <= 3) return 3;
+  if (chapterId <= 7) return 4;
+  if (chapterId <= 11) return 5;
+  return 6;
+}
+
+export function getLevelCompletionBonus(chapterId: number, stars: number, isReplay: boolean): number {
+  if (isReplay) return 0;
+  const tier = Math.max(0, Math.min(2, stars - 1));
+  if (chapterId <= 3) return [10, 15, 22][tier];
+  if (chapterId <= 7) return [16, 24, 35][tier];
+  if (chapterId <= 11) return [24, 36, 52][tier];
+  return [35, 50, 75][tier];
+}
+
+export function getLevelPotentialReward(chapterId: number, wordCount: number): number {
+  return wordCount * getWordCoinReward(chapterId, false) + getLevelCompletionBonus(chapterId, 3, false);
+}
+
 export const CHAPTER_UNLOCK_COST: Record<number, number> = {
-  2: 250,
-  3: 400,
-  4: 600,
-  5: 800,
-  6: 1000,
-  7: 1200,
-  8: 1500,
+  2: 120,
+  3: 180,
+  4: 260,
+  5: 340,
+  6: 440,
+  7: 550,
+  8: 680,
+  9: 820,
+  10: 980,
+  11: 1150,
+  12: 1350,
+  13: 1600,
+  14: 1900,
+  15: 2300,
 };
