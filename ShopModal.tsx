@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DAILY_GIFT_COINS,
   DAILY_GIFT_HINTS,
@@ -51,14 +51,37 @@ export function ShopModal({
   onClaimChest,
 }: ShopModalProps) {
   const [tab, setTab] = useState<ShopTab>(initialTab);
+  const [recentId, setRecentId] = useState<string | null>(null);
+  const flashTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
+    };
+  }, []);
+
   if (!open) return null;
+
+  const coins = Number.isFinite(progress.coins) ? Math.max(0, Math.floor(progress.coins)) : 0;
+  const inventory = progress.inventory ?? { hints: 0, revealWords: 0, firstLetters: 0 };
+  const ownedThemes = Array.isArray(progress.ownedThemes) ? progress.ownedThemes : ["copper"];
+  const claimedChests = Array.isArray(progress.claimedChests) ? progress.claimedChests : [];
 
   const stars = totalStars(progress);
   const dailyClaimed = progress.lastDailyClaim === todayKey();
   const readyChests = starChests.filter(
-    (chest) => stars >= chest.starsRequired && !progress.claimedChests.includes(chest.id)
+    (chest) => stars >= chest.starsRequired && !claimedChests.includes(chest.id)
   ).length;
   const giftBadge = (dailyClaimed ? 0 : 1) + readyChests;
+
+  const flashBought = (id: string) => {
+    setRecentId(id);
+    if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => {
+      setRecentId((cur) => (cur === id ? null : cur));
+      flashTimer.current = null;
+    }, 1400);
+  };
 
   const renderIcon = (kind: ShopItem["icon"]) => {
     if (kind === "scroll") return <ScrollIcon className="h-6 w-6" />;
@@ -72,10 +95,10 @@ export function ShopModal({
       onClick={onClose}
     >
       <div
-        className="animate-pop relative max-h-[92vh] w-full max-w-3xl overflow-hidden rounded-t-[30px] border border-gold/55 bg-gradient-to-b from-[#0d6a72] to-[#053039] p-1.5 shadow-2xl sm:rounded-[30px]"
+        className="relative flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[30px] border border-gold/55 bg-gradient-to-b from-[#0d6a72] to-[#053039] p-1.5 shadow-2xl sm:rounded-[30px]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex max-h-[89vh] flex-col overflow-hidden rounded-t-[24px] border border-gold-light/20 bg-[#fbf3e1] sm:rounded-[24px]">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px] border border-gold-light/20 bg-[#fbf3e1] sm:rounded-[24px]">
           {/* Header */}
           <div className="pattern-night relative shrink-0 px-5 pb-5 pt-5 text-cream sm:px-7">
             <CornerFlourish className="pointer-events-none absolute right-2 top-2 h-9 w-9 text-gold/50" />
@@ -93,11 +116,12 @@ export function ShopModal({
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <CoinChip amount={progress.coins} className="scale-95" />
+                <CoinChip amount={coins} className="scale-95" />
                 <button
+                  type="button"
                   onClick={onClose}
                   aria-label="بستن فروشگاه"
-                  className="grid h-9 w-9 place-items-center rounded-full border border-cream/25 bg-[#042a30]/70 text-cream transition hover:bg-cream/15"
+                  className="grid h-9 w-9 touch-manipulation place-items-center rounded-full border border-cream/25 bg-[#042a30]/70 text-cream transition hover:bg-cream/15"
                 >
                   ✕
                 </button>
@@ -107,13 +131,13 @@ export function ShopModal({
             {/* Inventory strip */}
             <div className="relative mt-4 flex flex-wrap items-center gap-2 text-[10px] font-bold">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-light/25 bg-[#042b31]/70 px-3 py-1 text-gold-light">
-                <LanternIcon className="h-3.5 w-3.5" /> {fa(progress.inventory.hints)} چراغ راهنما
+                <LanternIcon className="h-3.5 w-3.5" /> {fa(inventory.hints)} چراغ راهنما
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-light/25 bg-[#042b31]/70 px-3 py-1 text-gold-light">
-                <ScrollIcon className="h-3.5 w-3.5" /> {fa(progress.inventory.revealWords)} طومار واژه
+                <ScrollIcon className="h-3.5 w-3.5" /> {fa(inventory.revealWords)} طومار واژه
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-light/25 bg-[#042b31]/70 px-3 py-1 text-gold-light">
-                <SparkleIcon className="h-3.5 w-3.5" /> {fa(progress.inventory.firstLetters)} نور سرآغاز
+                <SparkleIcon className="h-3.5 w-3.5" /> {fa(inventory.firstLetters)} نور سرآغاز
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-cream/15 bg-[#042b31]/55 px-3 py-1 text-cream/80">
                 <StarIcon filled className="h-3 w-3 text-gold" /> {fa(stars)} ستاره
@@ -129,10 +153,11 @@ export function ShopModal({
               ].map((item) => (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => setTab(item.id)}
                   data-testid={`shop-tab-${item.id}`}
                   className={cn(
-                    "relative rounded-full px-4 py-1.5 font-body text-xs font-bold transition",
+                    "relative touch-manipulation rounded-full px-4 py-1.5 font-body text-xs font-bold transition",
                     tab === item.id
                       ? "bg-gold text-[#3b230d] shadow"
                       : "border border-cream/20 bg-[#042b31]/50 text-cream/75 hover:bg-cream/10"
@@ -150,11 +175,12 @@ export function ShopModal({
           </div>
 
           {/* Scrollable Body */}
-          <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7">
             {tab === "items" && (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {shopItems.map((item) => {
-                  const canAfford = progress.coins >= item.price;
+                  const canAfford = coins >= item.price;
+                  const justBought = recentId === item.id;
                   return (
                     <div
                       key={item.id}
@@ -173,17 +199,32 @@ export function ShopModal({
                         <p className="mt-1 font-body text-[11px] leading-5 text-ink-soft">{item.subtitle}</p>
                       </div>
                       <button
-                        onClick={() => onBuyItem(item)}
+                        type="button"
+                        onClick={() => {
+                          if (!canAfford) return;
+                          onBuyItem(item);
+                          flashBought(item.id);
+                        }}
                         disabled={!canAfford}
                         className={cn(
-                          "mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 font-body text-xs font-extrabold transition",
-                          canAfford
-                            ? "btn-gold"
-                            : "cursor-not-allowed border border-[#ccb794] bg-[#e9dcc4] text-ink-soft/60"
+                          "mt-4 flex w-full touch-manipulation items-center justify-center gap-1.5 rounded-xl py-2.5 font-body text-xs font-extrabold transition",
+                          justBought
+                            ? "border border-teal bg-teal text-cream"
+                            : canAfford
+                              ? "btn-gold"
+                              : "cursor-not-allowed border border-[#ccb794] bg-[#e9dcc4] text-ink-soft/60"
                         )}
                       >
-                        <CoinIcon className="h-4 w-4" />
-                        {canAfford ? `خرید · ${fa(item.price)} سکه` : `نیاز به ${fa(item.price)} سکه`}
+                        {justBought ? (
+                          <>
+                            <CheckIcon className="h-4 w-4" /> خریداری شد!
+                          </>
+                        ) : (
+                          <>
+                            <CoinIcon className="h-4 w-4" />
+                            {canAfford ? `خرید · ${fa(item.price)} سکه` : `نیاز به ${fa(item.price)} سکه`}
+                          </>
+                        )}
                       </button>
                     </div>
                   );
@@ -194,9 +235,9 @@ export function ShopModal({
             {tab === "themes" && (
               <div className="grid gap-4 sm:grid-cols-2">
                 {trayThemes.map((theme) => {
-                  const owned = progress.ownedThemes.includes(theme.id as TrayThemeId);
+                  const owned = ownedThemes.includes(theme.id as TrayThemeId);
                   const active = progress.activeTheme === theme.id;
-                  const canAfford = progress.coins >= theme.price;
+                  const canAfford = coins >= theme.price;
                   return (
                     <div
                       key={theme.id}
@@ -232,10 +273,11 @@ export function ShopModal({
                         </div>
                         <p className="mt-0.5 font-body text-[11px] leading-5 text-ink-soft">{theme.subtitle}</p>
                         <button
+                          type="button"
                           onClick={() => onBuyOrEquipTheme(theme)}
-                          disabled={!owned && !canAfford}
+                          disabled={active || (!owned && !canAfford)}
                           className={cn(
-                            "mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-body text-xs font-extrabold transition",
+                            "mt-3 inline-flex touch-manipulation items-center gap-1.5 rounded-xl px-4 py-2 font-body text-xs font-extrabold transition",
                             active
                               ? "cursor-default border border-teal/30 bg-teal/10 text-teal-deep"
                               : owned
@@ -283,11 +325,12 @@ export function ShopModal({
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={onClaimDaily}
                     disabled={dailyClaimed}
                     data-testid="claim-daily-btn"
                     className={cn(
-                      "shrink-0 rounded-xl px-5 py-3 font-body text-xs font-extrabold transition",
+                      "shrink-0 touch-manipulation rounded-xl px-5 py-3 font-body text-xs font-extrabold transition",
                       dailyClaimed
                         ? "cursor-default border border-gold-deep/25 bg-cream/70 text-ink-soft/70"
                         : "btn-gold"
@@ -302,7 +345,7 @@ export function ShopModal({
                 {/* Star milestone chests */}
                 <div className="grid gap-3 sm:grid-cols-2">
                   {starChests.map((chest) => {
-                    const claimed = progress.claimedChests.includes(chest.id);
+                    const claimed = claimedChests.includes(chest.id);
                     const unlocked = stars >= chest.starsRequired;
                     const pct = Math.min(100, Math.round((stars / chest.starsRequired) * 100));
                     return (
@@ -340,10 +383,11 @@ export function ShopModal({
                           />
                         </div>
                         <button
+                          type="button"
                           onClick={() => onClaimChest(chest)}
                           disabled={!unlocked || claimed}
                           className={cn(
-                            "mt-3 w-full rounded-xl py-2 font-body text-xs font-extrabold transition",
+                            "mt-3 w-full touch-manipulation rounded-xl py-2 font-body text-xs font-extrabold transition",
                             claimed
                               ? "cursor-default border border-teal/20 bg-teal/8 text-teal-deep"
                               : unlocked

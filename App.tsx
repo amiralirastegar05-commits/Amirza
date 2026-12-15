@@ -155,41 +155,56 @@ export default function App() {
   };
 
   const buyItem = (item: ShopItem) => {
-    if (progress.coins < item.price) {
+    if ((progress.coins ?? 0) < item.price) {
       notify("سکهٔ کافی نداری؛ به صندوقچهٔ جوایز سر بزن!", "rose");
       return;
     }
-    setProgress((previous) => ({
-      ...previous,
-      coins: previous.coins - item.price,
-      inventory: {
-        hints: previous.inventory.hints + (item.grant.hints ?? 0),
-        revealWords: previous.inventory.revealWords + (item.grant.revealWords ?? 0),
-        firstLetters: previous.inventory.firstLetters + (item.grant.firstLetters ?? 0),
-      },
-    }));
+    setProgress((previous) => {
+      const currentCoins = Number.isFinite(previous.coins) ? Math.max(0, Math.floor(previous.coins)) : 0;
+      if (currentCoins < item.price) return previous;
+      const inv = previous.inventory ?? { hints: 0, revealWords: 0, firstLetters: 0 };
+      return {
+        ...previous,
+        coins: currentCoins - item.price,
+        inventory: {
+          hints: (inv.hints ?? 0) + (item.grant.hints ?? 0),
+          revealWords: (inv.revealWords ?? 0) + (item.grant.revealWords ?? 0),
+          firstLetters: (inv.firstLetters ?? 0) + (item.grant.firstLetters ?? 0),
+        },
+      };
+    });
     audio.ping("unlock");
     notify(`«${item.title}» به کوله‌بارت اضافه شد!`, "gold");
   };
 
   const buyOrEquipTheme = (theme: TrayThemeItem) => {
-    if (progress.ownedThemes.includes(theme.id)) {
+    const currentOwned: Progress["ownedThemes"] = Array.isArray(progress.ownedThemes)
+      ? progress.ownedThemes
+      : ["copper"];
+    if (currentOwned.includes(theme.id)) {
       if (progress.activeTheme === theme.id) return;
       setProgress((previous) => ({ ...previous, activeTheme: theme.id }));
       audio.ping("click");
       notify(`پوستهٔ «${theme.title}» فعال شد`, "teal");
       return;
     }
-    if (progress.coins < theme.price) {
+    if ((progress.coins ?? 0) < theme.price) {
       notify("برای این پوسته سکهٔ کافی نداری", "rose");
       return;
     }
-    setProgress((previous) => ({
-      ...previous,
-      coins: previous.coins - theme.price,
-      ownedThemes: [...new Set([...previous.ownedThemes, theme.id])],
-      activeTheme: theme.id,
-    }));
+    setProgress((previous) => {
+      const owned: Progress["ownedThemes"] = Array.isArray(previous.ownedThemes)
+        ? previous.ownedThemes
+        : ["copper"];
+      const currentCoins = Number.isFinite(previous.coins) ? Math.max(0, Math.floor(previous.coins)) : 0;
+      if (owned.includes(theme.id) || currentCoins < theme.price) return previous;
+      return {
+        ...previous,
+        coins: currentCoins - theme.price,
+        ownedThemes: [...new Set<Progress["activeTheme"]>([...owned, theme.id])],
+        activeTheme: theme.id,
+      };
+    });
     audio.ping("unlock");
     notify(`پوستهٔ «${theme.title}» خریداری و فعال شد!`, "gold");
   };
@@ -200,15 +215,20 @@ export default function App() {
       notify("هدیهٔ امروز را قبلاً گرفته‌ای", "gold");
       return;
     }
-    setProgress((previous) => ({
-      ...previous,
-      coins: previous.coins + DAILY_GIFT_COINS,
-      lastDailyClaim: key,
-      inventory: {
-        ...previous.inventory,
-        hints: previous.inventory.hints + DAILY_GIFT_HINTS,
-      },
-    }));
+    setProgress((previous) => {
+      if (previous.lastDailyClaim === key) return previous;
+      const currentCoins = Number.isFinite(previous.coins) ? Math.max(0, Math.floor(previous.coins)) : 0;
+      const inv = previous.inventory ?? { hints: 0, revealWords: 0, firstLetters: 0 };
+      return {
+        ...previous,
+        coins: currentCoins + DAILY_GIFT_COINS,
+        lastDailyClaim: key,
+        inventory: {
+          ...inv,
+          hints: (inv.hints ?? 0) + DAILY_GIFT_HINTS,
+        },
+      };
+    });
     audio.ping("win");
     notify(`هدیهٔ روزانه: +${DAILY_GIFT_COINS.toLocaleString("fa-IR")} سکه و ${DAILY_GIFT_HINTS.toLocaleString("fa-IR")} چراغ راهنما!`, "gold");
   };
@@ -219,17 +239,24 @@ export default function App() {
       notify("هنوز ستارهٔ کافی برای این صندوقچه نداری", "rose");
       return;
     }
-    if (progress.claimedChests.includes(chest.id)) return;
-    setProgress((previous) => ({
-      ...previous,
-      coins: previous.coins + chest.coins,
-      claimedChests: [...previous.claimedChests, chest.id],
-      inventory: {
-        hints: previous.inventory.hints + chest.hints,
-        revealWords: previous.inventory.revealWords + chest.revealWords,
-        firstLetters: previous.inventory.firstLetters,
-      },
-    }));
+    const currentClaimed = Array.isArray(progress.claimedChests) ? progress.claimedChests : [];
+    if (currentClaimed.includes(chest.id)) return;
+    setProgress((previous) => {
+      const claimed = Array.isArray(previous.claimedChests) ? previous.claimedChests : [];
+      if (claimed.includes(chest.id) || totalStars(previous) < chest.starsRequired) return previous;
+      const currentCoins = Number.isFinite(previous.coins) ? Math.max(0, Math.floor(previous.coins)) : 0;
+      const inv = previous.inventory ?? { hints: 0, revealWords: 0, firstLetters: 0 };
+      return {
+        ...previous,
+        coins: currentCoins + chest.coins,
+        claimedChests: [...claimed, chest.id],
+        inventory: {
+          hints: (inv.hints ?? 0) + chest.hints,
+          revealWords: (inv.revealWords ?? 0) + chest.revealWords,
+          firstLetters: inv.firstLetters ?? 0,
+        },
+      };
+    });
     audio.ping("win");
     notify(`«${chest.title}» باز شد: +${chest.coins.toLocaleString("fa-IR")} سکه!`, "gold");
   };
