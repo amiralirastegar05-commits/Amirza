@@ -63,64 +63,75 @@ class GameAudio {
 
   private ensure() {
     if (typeof window === "undefined") return null;
-    if (!this.ctx) {
-      const Ctor =
-        window.AudioContext ??
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!Ctor) return null;
-      this.ctx = new Ctor();
+    try {
+      if (!this.ctx) {
+        const Ctor =
+          window.AudioContext ??
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctor) return null;
+        this.ctx = new Ctor();
 
-      this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = this.soundOn ? this.soundVolume : 0;
-      this.sfxGain.connect(this.ctx.destination);
+        this.sfxGain = this.ctx.createGain();
+        this.sfxGain.gain.value = this.soundOn ? this.soundVolume : 0;
+        this.sfxGain.connect(this.ctx.destination);
 
-      this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = this.musicOn ? this.musicVolume : 0;
-      this.musicGain.connect(this.ctx.destination);
+        this.musicGain = this.ctx.createGain();
+        this.musicGain.gain.value = this.musicOn ? this.musicVolume : 0;
+        this.musicGain.connect(this.ctx.destination);
 
-      // Soft Persian courtyard echo bus (feedback delay with warm lowpass)
-      const delay = this.ctx.createDelay(1.0);
-      delay.delayTime.value = 0.34;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = 1850;
-      const feedback = this.ctx.createGain();
-      feedback.gain.value = 0.34;
-      const wet = this.ctx.createGain();
-      wet.gain.value = 0.42;
+        // Soft Persian courtyard echo bus (feedback delay with warm lowpass)
+        const delay = this.ctx.createDelay(1.0);
+        delay.delayTime.value = 0.34;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 1850;
+        const feedback = this.ctx.createGain();
+        feedback.gain.value = 0.34;
+        const wet = this.ctx.createGain();
+        wet.gain.value = 0.42;
 
-      this.reverbBus = this.ctx.createGain();
-      this.reverbBus.connect(this.musicGain);
-      this.reverbBus.connect(delay);
-      delay.connect(filter);
-      filter.connect(feedback);
-      feedback.connect(delay);
-      filter.connect(wet);
-      wet.connect(this.musicGain);
+        this.reverbBus = this.ctx.createGain();
+        this.reverbBus.connect(this.musicGain);
+        this.reverbBus.connect(delay);
+        delay.connect(filter);
+        filter.connect(feedback);
+        feedback.connect(delay);
+        filter.connect(wet);
+        wet.connect(this.musicGain);
 
-      // Reusable breath noise buffer for soft Ney flute texture
-      const bufferSize = this.ctx.sampleRate * 1.5;
-      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i += 1) {
-        data[i] = Math.random() * 2 - 1;
+        // Reusable breath noise buffer for soft Ney flute texture (always integer frame count!)
+        const sampleRate = Math.max(8000, Math.round(this.ctx.sampleRate || 44100));
+        const bufferSize = Math.max(1, Math.round(sampleRate * 1.5));
+        const buffer = this.ctx.createBuffer(1, bufferSize, sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i += 1) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        this.noiseBuffer = buffer;
       }
-      this.noiseBuffer = buffer;
+      if (this.ctx.state === "suspended") {
+        void Promise.resolve(this.ctx.resume()).catch(() => {});
+      }
+      return this.ctx;
+    } catch {
+      return null;
     }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
-    return this.ctx;
   }
 
   private updateGains() {
     if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    if (this.sfxGain) {
-      this.sfxGain.gain.cancelScheduledValues(now);
-      this.sfxGain.gain.setTargetAtTime(this.soundOn ? this.soundVolume : 0, now, 0.03);
-    }
-    if (this.musicGain) {
-      this.musicGain.gain.cancelScheduledValues(now);
-      this.musicGain.gain.setTargetAtTime(this.musicOn ? this.musicVolume : 0, now, 0.08);
+    try {
+      const now = this.ctx.currentTime;
+      if (this.sfxGain) {
+        this.sfxGain.gain.cancelScheduledValues(now);
+        this.sfxGain.gain.setTargetAtTime(this.soundOn ? this.soundVolume : 0, now, 0.03);
+      }
+      if (this.musicGain) {
+        this.musicGain.gain.cancelScheduledValues(now);
+        this.musicGain.gain.setTargetAtTime(this.musicOn ? this.musicVolume : 0, now, 0.08);
+      }
+    } catch {
+      /* ignore Web Audio restrictions */
     }
   }
 
@@ -273,44 +284,48 @@ class GameAudio {
     const ctx = this.ensure();
     if (!ctx) return;
 
-    const scale = SCALES[this.currentScaleIndex % SCALES.length];
-    const phrase = PHRASES[Math.floor(Math.random() * PHRASES.length)];
-    const startAt = ctx.currentTime + 0.12;
-    const tempoBase = 0.56 + Math.random() * 0.22; // calm, contemplative rubato
+    try {
+      const scale = SCALES[this.currentScaleIndex % SCALES.length];
+      const phrase = PHRASES[Math.floor(Math.random() * PHRASES.length)];
+      const startAt = ctx.currentTime + 0.12;
+      const tempoBase = 0.56 + Math.random() * 0.22; // calm, contemplative rubato
 
-    // Gentle low drone on phrase start (warm tanbur/setar bass string)
-    this.playSetar(scale.drone, startAt, 3.6, 0.055);
-    if (this.phraseCount % 3 === 1) {
-      const neyNote = scale.notes[phrase[phrase.length - 1] % scale.notes.length];
-      this.playNey(neyNote, startAt + 0.5, 2.9, 0.07);
+      // Gentle low drone on phrase start (warm tanbur/setar bass string)
+      this.playSetar(scale.drone, startAt, 3.6, 0.055);
+      if (this.phraseCount % 3 === 1) {
+        const neyNote = scale.notes[phrase[phrase.length - 1] % scale.notes.length];
+        this.playNey(neyNote, startAt + 0.5, 2.9, 0.07);
+      }
+
+      let cursor = startAt;
+      const useSetarLead = this.phraseCount % 2 === 1;
+
+      phrase.forEach((degree, idx) => {
+        const noteFreq = scale.notes[Math.min(degree, scale.notes.length - 1)];
+        const jitter = 0.88 + Math.random() * 0.26;
+        const step = tempoBase * jitter;
+
+        if (useSetarLead && idx % 2 === 0) {
+          this.playSetar(noteFreq, cursor, 1.5, 0.095);
+        } else {
+          this.playSantoor(noteFreq, cursor, 1.65, 0.11);
+        }
+
+        // Delicate riz/tremolo flourish on selected notes for authentic santoor shimmer
+        if (idx === phrase.length - 1) {
+          this.playSantoor(noteFreq, cursor + 0.14, 2.0, 0.07);
+        }
+
+        cursor += step;
+      });
+
+      this.phraseCount += 1;
+      // Generous breathing room between phrases so the music stays relaxing & never tiresome
+      const pauseMs = Math.max(1200, Math.round((cursor - ctx.currentTime) * 1000 + 1150 + Math.random() * 1450));
+      this.phraseTimer = window.setTimeout(() => this.scheduleNextPhrase(), pauseMs);
+    } catch {
+      this.phraseTimer = null;
     }
-
-    let cursor = startAt;
-    const useSetarLead = this.phraseCount % 2 === 1;
-
-    phrase.forEach((degree, idx) => {
-      const noteFreq = scale.notes[Math.min(degree, scale.notes.length - 1)];
-      const jitter = 0.88 + Math.random() * 0.26;
-      const step = tempoBase * jitter;
-
-      if (useSetarLead && idx % 2 === 0) {
-        this.playSetar(noteFreq, cursor, 1.5, 0.095);
-      } else {
-        this.playSantoor(noteFreq, cursor, 1.65, 0.11);
-      }
-
-      // Delicate riz/tremolo flourish on selected notes for authentic santoor shimmer
-      if (idx === phrase.length - 1) {
-        this.playSantoor(noteFreq, cursor + 0.14, 2.0, 0.07);
-      }
-
-      cursor += step;
-    });
-
-    this.phraseCount += 1;
-    // Generous breathing room between phrases so the music stays relaxing & never tiresome
-    const pauseMs = Math.round((cursor - ctx.currentTime) * 1000 + 1150 + Math.random() * 1450);
-    this.phraseTimer = window.setTimeout(() => this.scheduleNextPhrase(), pauseMs);
   }
 
   startMusic() {
@@ -329,19 +344,23 @@ class GameAudio {
   }
 
   private tone(freq: number, start: number, duration: number, type: OscillatorType = "sine", gain = 0.12) {
-    const ctx = this.ensure();
-    if (!ctx || !this.sfxGain) return;
-    const osc = ctx.createOscillator();
-    const env = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
-    env.gain.setValueAtTime(0.0001, ctx.currentTime + start);
-    env.gain.exponentialRampToValueAtTime(gain, ctx.currentTime + start + 0.015);
-    env.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + duration);
-    osc.connect(env);
-    env.connect(this.sfxGain);
-    osc.start(ctx.currentTime + start);
-    osc.stop(ctx.currentTime + start + duration + 0.05);
+    try {
+      const ctx = this.ensure();
+      if (!ctx || !this.sfxGain) return;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
+      env.gain.setValueAtTime(0.0001, ctx.currentTime + start);
+      env.gain.exponentialRampToValueAtTime(gain, ctx.currentTime + start + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + duration);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(ctx.currentTime + start);
+      osc.stop(ctx.currentTime + start + duration + 0.05);
+    } catch {
+      /* never let audio errors break game/shop interactions */
+    }
   }
 
   ping(kind: Voice, delay = 0) {

@@ -150,7 +150,7 @@ export function HomeScreen({
             />
             <div className="relative overflow-hidden rounded-[30px] border-[5px] border-[#fdf6e7] bg-teal-deep shadow-[0_34px_70px_-34px_rgba(42,28,10,.65),0_0_0_1px_#c9a45c]">
               <img
-                src="./hero.jpg"
+                src="./hero.webp"
                 alt="نمایی از بازار، گلستان، گرمابه و کارگاه هنر ایرانی"
                 className="aspect-[4/3] w-full object-cover"
               />

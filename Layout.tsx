@@ -148,7 +148,7 @@ export function SiteFooter({ onHelp }: { onHelp: () => void }) {
             واژه‌ستان، سفری آرام میان حروف فارسی است؛ ساخته‌شده با عشق به زبان، بازار، باغ و هنر ایرانی.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-x-7 gap-y-3 font-body text-xs">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 font-body text-xs">
           <button onClick={onHelp} className="transition hover:text-gold-light">
             راهنمای بازی
           </button>
@@ -160,8 +160,30 @@ export function SiteFooter({ onHelp }: { onHelp: () => void }) {
           </span>
         </div>
       </div>
-      <div className="relative border-t border-cream/10 py-3 text-center font-body text-[10px] tracking-[0.18em] text-cream/40">
-        واژه‌ستان · نسخهٔ {chapters.length.toLocaleString("fa-IR")} فصل · ۱۴۰۴
+      <div className="relative border-t border-cream/10 px-4 py-3.5 text-center font-body text-[11px] text-cream/65">
+        <div className="mb-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          <span>سازندگان:</span>
+          <a
+            href="https://eitaa.com/parsanoo_ai"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-bold text-gold-light underline decoration-gold/40 underline-offset-4 transition hover:text-white"
+          >
+            کانال پارسانو
+          </a>
+          <span className="text-cream/30">و</span>
+          <a
+            href="https://eitaa.com/Ali_Grapph"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-bold text-gold-light underline decoration-gold/40 underline-offset-4 transition hover:text-white"
+          >
+            کانال علی گراف
+          </a>
+        </div>
+        <div className="text-[10px] tracking-[0.14em] text-cream/40">
+          واژه‌ستان · نسخهٔ {chapters.length.toLocaleString("fa-IR")} فصل · ۱۴۰۴
+        </div>
       </div>
     </footer>
   );
@@ -198,7 +220,7 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
           </p>
           <p>
             <strong className="text-ink">۴. همهٔ واژه‌های مرحله را پیدا کن.</strong> با هر واژه سکه می‌گیری. «چراغ
-            راهنما» با ۵۰ سکه یک حرف را آشکار می‌کند. هر چه کمتر کمک بگیری، ستارهٔ بیشتری می‌گیری.
+            راهنما» با ۲۵ سکه یک حرف را آشکار می‌کند. هر چه کمتر کمک بگیری، ستارهٔ بیشتری می‌گیری.
           </p>
           <p>
             <strong className="text-ink">۵. فصل‌ها را پس از پایان فصل پیشین باز کن.</strong> اگر عجله داری، می‌توانی

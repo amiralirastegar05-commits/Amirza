@@ -31,7 +31,7 @@ export interface Progress {
 const STORAGE_KEY = "vajestan-progress-v2";
 
 export const defaultProgress: Progress = {
-  coins: 180,
+  coins: 400,
   completed: {},
   unlockedChapters: [1],
   claimedChapters: [],
@@ -63,30 +63,69 @@ export function loadProgress(): Progress {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultProgress;
-    const parsed = JSON.parse(raw) as Partial<Progress>;
-    const ownedThemes: TrayThemeId[] =
-      parsed.ownedThemes?.length ? [...new Set<TrayThemeId>(["copper", ...parsed.ownedThemes])] : ["copper"];
-    const activeTheme: TrayThemeId =
-      parsed.activeTheme && ownedThemes.includes(parsed.activeTheme) ? parsed.activeTheme : "copper";
+    const parsed = JSON.parse(raw) as Partial<Progress> | null;
+    if (!parsed || typeof parsed !== "object") return defaultProgress;
+
+    const safeInt = (v: unknown, fallback: number) =>
+      typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : fallback;
     const clamp01 = (v: unknown, fallback: number) =>
       typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
+
+    const rawThemes = Array.isArray(parsed.ownedThemes)
+      ? parsed.ownedThemes.filter((t): t is TrayThemeId => typeof t === "string")
+      : [];
+    const ownedThemes: TrayThemeId[] =
+      rawThemes.length ? [...new Set<TrayThemeId>(["copper", ...rawThemes])] : ["copper"];
+    const activeTheme: TrayThemeId =
+      typeof parsed.activeTheme === "string" && ownedThemes.includes(parsed.activeTheme as TrayThemeId)
+        ? (parsed.activeTheme as TrayThemeId)
+        : "copper";
+
+    const completed =
+      parsed.completed && typeof parsed.completed === "object" && !Array.isArray(parsed.completed)
+        ? parsed.completed
+        : {};
+    const unlockedChapters =
+      Array.isArray(parsed.unlockedChapters) && parsed.unlockedChapters.length
+        ? [...new Set([1, ...parsed.unlockedChapters.filter((n): n is number => typeof n === "number" && Number.isFinite(n))])]
+        : [1];
+    const claimedChapters = Array.isArray(parsed.claimedChapters)
+      ? parsed.claimedChapters.filter((n): n is number => typeof n === "number" && Number.isFinite(n))
+      : [];
+    const claimedChests = Array.isArray(parsed.claimedChests)
+      ? parsed.claimedChests.filter((id): id is string => typeof id === "string")
+      : [];
+    const lastDailyClaim = typeof parsed.lastDailyClaim === "string" ? parsed.lastDailyClaim : null;
+
+    // Normalize untouched legacy starter saves (old default was 2450 coins) down to <= 400
+    let coins = safeInt(parsed.coins, defaultProgress.coins);
+    const untouched =
+      Object.keys(completed).length === 0 &&
+      claimedChests.length === 0 &&
+      !lastDailyClaim &&
+      ownedThemes.length === 1;
+    if (untouched && coins > 400) coins = 400;
+
     return {
       ...defaultProgress,
       ...parsed,
-      completed: parsed.completed ?? {},
-      unlockedChapters: parsed.unlockedChapters?.length ? parsed.unlockedChapters : [1],
-      claimedChapters: parsed.claimedChapters ?? [],
+      coins,
+      completed,
+      unlockedChapters,
+      claimedChapters,
+      sound: typeof parsed.sound === "boolean" ? parsed.sound : defaultProgress.sound,
+      music: typeof parsed.music === "boolean" ? parsed.music : defaultProgress.music,
       soundVolume: clamp01(parsed.soundVolume, defaultProgress.soundVolume),
       musicVolume: clamp01(parsed.musicVolume, defaultProgress.musicVolume),
       inventory: {
-        hints: parsed.inventory?.hints ?? defaultProgress.inventory.hints,
-        revealWords: parsed.inventory?.revealWords ?? 0,
-        firstLetters: parsed.inventory?.firstLetters ?? 0,
+        hints: safeInt(parsed.inventory?.hints, defaultProgress.inventory.hints),
+        revealWords: safeInt(parsed.inventory?.revealWords, 0),
+        firstLetters: safeInt(parsed.inventory?.firstLetters, 0),
       },
       ownedThemes,
       activeTheme,
-      lastDailyClaim: parsed.lastDailyClaim ?? null,
-      claimedChests: parsed.claimedChests ?? [],
+      lastDailyClaim,
+      claimedChests,
     };
   } catch {
     return defaultProgress;

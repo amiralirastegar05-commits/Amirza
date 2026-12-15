@@ -117,7 +117,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "بازار وکیل، شیراز",
     description:
       "نقطهٔ آغاز سفر! با صدای سماور و عطر ادویه در راسته‌های بازار وکیل، واژه‌های ساده و آشنا را کشف کن.",
-    image: "./bazaar.jpg",
+    image: "./bazaar.webp",
     theme: "bazaar",
     character: {
       name: "حاج رحیم",
@@ -140,7 +140,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "گلستان سعدی، شیراز",
     description:
       "زیر سروهای سرسبز گلستان، استاد سرو با بیت‌های شیرین همراه توست تا جدول‌ها کم‌کم پررنگ‌تر شوند.",
-    image: "./golestan.jpg",
+    image: "./golestan.webp",
     theme: "garden",
     character: {
       name: "استاد سرو",
@@ -163,7 +163,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "حمام تاریخی وکیل، شیراز",
     description:
       "زیر گنبدهای فیروزه‌ای و نورگیرهای رنگی حمام، بخار گلاب با معماهای تازه در هم می‌آمیزد.",
-    image: "./hammam.jpg",
+    image: "./hammam.webp",
     theme: "bath",
     character: {
       name: "میرزا آب",
@@ -185,7 +185,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "بافت تاریخی یزد",
     description:
       "در کوچه‌های کاهگلی و خنکای زیر بادگیرهای یزد، واژه‌های پنج و شش حرفی در انتظار هوش تو هستند.",
-    image: "./embroidery.jpg",
+    image: "./embroidery.webp",
     theme: "desert",
     character: {
       name: "معمار یزد",
@@ -207,7 +207,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "میدان نقش جهان، اصفهان",
     description:
       "در قلب لاجوردی اصفهان، میان گنبدهای فیروزه‌ای و ایوان عالی‌قاپو، چهل معمای پی‌درپی در پیش است.",
-    image: "./naqsh.jpg",
+    image: "./naqsh.webp",
     theme: "square",
     character: {
       name: "استاد مینا",
@@ -229,7 +229,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "کاروانسرای سعدالسلطنه، قزوین",
     description:
       "بزرگ‌ترین کاروانسرای سرپوشیدهٔ ایران در قزوین! با طاق‌های آجری گرم و ۵۰ مرحلهٔ پربار و خوش‌ساخت.",
-    image: "./saadalsaltaneh.jpg",
+    image: "./saadalsaltaneh.webp",
     theme: "bazaar",
     character: {
       name: "بانوی قزوین",
@@ -251,7 +251,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "برج میلاد، تهران",
     description:
       "از بام شیشه‌ای و مدرن پایتخت به رشته‌کوه البرز نگاه کن و در ۶۰ مرحلهٔ شهری و پرانرژی واژه بساز.",
-    image: "./miladtower.jpg",
+    image: "./miladtower.webp",
     theme: "urban",
     character: {
       name: "رهنمای پایتخت",
@@ -273,7 +273,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "حافظیه و نصیرالملک، شیراز",
     description:
       "بازگشت باشکوه به شهر راز، شعر و شیشه-رنگ‌های نورانی! ۷۰ مرحلهٔ عمیق‌تر با چالش واقعی.",
-    image: "./shiraz.jpg",
+    image: "./shiraz.webp",
     theme: "garden",
     character: {
       name: "خادم حافظیه",
@@ -295,7 +295,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "باغ فین و خانه‌های تاریخی، کاشان",
     description:
       "در تالارهای آینه‌کاری و باغ سرچشمهٔ فین کاشان، ۸۰ معمای پرچالش و ظریف انتظار تو را می‌کشند.",
-    image: "./kashan.jpg",
+    image: "./kashan.webp",
     theme: "bath",
     character: {
       name: "گلابگیر کاشانی",
@@ -317,7 +317,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "سواحل مرجانی، کیش",
     description:
       "آبی زلال خلیج فارس، نسیم دریا و غروب ساحل مرجانی! ۹۰ مرحلهٔ درخشان و سرگرم‌کننده.",
-    image: "./kish.jpg",
+    image: "./kish.webp",
     theme: "coastal",
     character: {
       name: "ناخدای مرجان",
@@ -339,7 +339,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "روستای پلکانی ماسوله، گیلان",
     description:
       "بام هر خانه حیاط خانهٔ بالایی است! در دل مه، جنگل و چای شمال، ۱۰۰ مرحلهٔ سرسبز و حرفه‌ای.",
-    image: "./masuleh.jpg",
+    image: "./masuleh.webp",
     theme: "village",
     character: {
       name: "نانوای ماسوله",
@@ -361,7 +361,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "پارسه، مرودشت فارس",
     description:
       "شکوه ستون‌های سنگی و کتیبه‌های کهن ایران! ۱۱۰ مرحلهٔ سخت‌تر با واژه‌های هفت و هشت حرفی.",
-    image: "./persepolis.jpg",
+    image: "./persepolis.webp",
     theme: "ruins",
     character: {
       name: "کتیبه‌نویس پارسه",
@@ -383,7 +383,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "مجموعهٔ جهانی بازار تبریز",
     description:
       "در تیمچهٔ مظفریه و دالان‌های پرآجر تبریز، ۱۲۰ معمای پرظرافت و درجه‌یک برای ذهن‌های کنجکاو.",
-    image: "./tabriz.jpg",
+    image: "./tabriz.webp",
     theme: "bazaar",
     character: {
       name: "استاد فرش تبریز",
@@ -405,7 +405,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "روستای صخره‌ای کندوان، آذربایجان",
     description:
       "در دل صخره‌های مخروطی و هوای خنک سهند، ۱۳۰ مرحلهٔ چالش‌برانگیز و عمیق در انتظار توست.",
-    image: "./kandovan.jpg",
+    image: "./kandovan.webp",
     theme: "mountain",
     character: {
       name: "کوهنورد سهند",
@@ -427,7 +427,7 @@ const CHAPTER_META: Omit<Chapter, "levels">[] = [
     place: "کلوت‌های شهداد و کویر لوت",
     description:
       "قلهٔ نهایی ماجراجویی! زیر آسمان بی‌مرز و پرستارهٔ کویر لوت، ۱۵۰ مرحلهٔ استادانه و سخت‌ترین معماهای فارسی.",
-    image: "./desert.jpg",
+    image: "./desert.webp",
     theme: "desert",
     character: {
       name: "اخترشناس لوت",
