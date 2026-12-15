@@ -3,12 +3,23 @@ import { HelpModal, SiteFooter, SiteHeader, Toast } from "./Layout";
 import { HomeScreen } from "./HomeScreen";
 import { ChapterScreen } from "./ChapterScreen";
 import { GameScreen } from "./GameScreen";
+import { ShopModal } from "./ShopModal";
 import { chapters, getChapter, totalLevels } from "./levels";
+import {
+  DAILY_GIFT_COINS,
+  DAILY_GIFT_HINTS,
+  starChests,
+  type ShopItem,
+  type StarChest,
+  type TrayThemeItem,
+} from "./shop";
 import {
   CHAPTER_UNLOCK_COST,
   chapterProgress,
   loadProgress,
   saveProgress,
+  todayKey,
+  totalStars,
   type Progress,
 } from "./storage";
 import { audio } from "./audio";
@@ -18,12 +29,20 @@ type Route =
   | { name: "chapters"; chapterId: number }
   | { name: "game"; levelId: string };
 
+type ShopTab = "items" | "themes" | "gifts";
+
 function findResume(progress: Progress) {
   for (const chapter of chapters) {
     if (!progress.unlockedChapters.includes(chapter.id)) continue;
     for (const level of chapter.levels) {
       if (!progress.completed[level.id]) {
-        return { levelId: level.id, chapterId: chapter.id, levelIndex: level.index - 1, chapterTitle: chapter.title, levelTitle: level.title };
+        return {
+          levelId: level.id,
+          chapterId: chapter.id,
+          levelIndex: level.index - 1,
+          chapterTitle: chapter.title,
+          levelTitle: level.title,
+        };
       }
     }
   }
@@ -42,6 +61,8 @@ export default function App() {
   const [progress, setProgress] = useState<Progress>(() => loadProgress());
   const [route, setRoute] = useState<Route>({ name: "home" });
   const [helpOpen, setHelpOpen] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
+  const [shopTab, setShopTab] = useState<ShopTab>("items");
   const [toast, setToast] = useState<{ message: string; tone: "teal" | "gold" | "rose" } | null>(null);
   const toastTimer = useRef<number | null>(null);
   const musicArmed = useRef(false);
@@ -77,9 +98,24 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
 
+  const openShop = useCallback((tab: ShopTab = "items") => {
+    setShopTab(tab);
+    setShopOpen(true);
+    audio.ping("click");
+  }, []);
+
   const goHome = () => setRoute({ name: "home" });
   const goChapters = () => setRoute({ name: "chapters", chapterId: chapters[0].id });
   const resume = useMemo(() => findResume(progress), [progress]);
+
+  const shopBadge = useMemo(() => {
+    const stars = totalStars(progress);
+    const dailyReady = progress.lastDailyClaim !== todayKey() ? 1 : 0;
+    const chestReady = starChests.filter(
+      (chest) => stars >= chest.starsRequired && !progress.claimedChests.includes(chest.id)
+    ).length;
+    return dailyReady + chestReady;
+  }, [progress]);
 
   const openChapter = (chapterId: number) => {
     audio.ping("click");
@@ -104,6 +140,96 @@ export default function App() {
 
   const spendCoins = (amount: number) => {
     setProgress((previous) => ({ ...previous, coins: Math.max(0, previous.coins - amount) }));
+  };
+
+  const consumeItem = (key: "hints" | "revealWords" | "firstLetters") => {
+    setProgress((previous) => ({
+      ...previous,
+      inventory: {
+        ...previous.inventory,
+        [key]: Math.max(0, previous.inventory[key] - 1),
+      },
+    }));
+  };
+
+  const buyItem = (item: ShopItem) => {
+    if (progress.coins < item.price) {
+      notify("سکهٔ کافی نداری؛ به صندوقچهٔ جوایز سر بزن!", "rose");
+      return;
+    }
+    setProgress((previous) => ({
+      ...previous,
+      coins: previous.coins - item.price,
+      inventory: {
+        hints: previous.inventory.hints + (item.grant.hints ?? 0),
+        revealWords: previous.inventory.revealWords + (item.grant.revealWords ?? 0),
+        firstLetters: previous.inventory.firstLetters + (item.grant.firstLetters ?? 0),
+      },
+    }));
+    audio.ping("unlock");
+    notify(`«${item.title}» به کوله‌بارت اضافه شد!`, "gold");
+  };
+
+  const buyOrEquipTheme = (theme: TrayThemeItem) => {
+    if (progress.ownedThemes.includes(theme.id)) {
+      if (progress.activeTheme === theme.id) return;
+      setProgress((previous) => ({ ...previous, activeTheme: theme.id }));
+      audio.ping("click");
+      notify(`پوستهٔ «${theme.title}» فعال شد`, "teal");
+      return;
+    }
+    if (progress.coins < theme.price) {
+      notify("برای این پوسته سکهٔ کافی نداری", "rose");
+      return;
+    }
+    setProgress((previous) => ({
+      ...previous,
+      coins: previous.coins - theme.price,
+      ownedThemes: [...new Set([...previous.ownedThemes, theme.id])],
+      activeTheme: theme.id,
+    }));
+    audio.ping("unlock");
+    notify(`پوستهٔ «${theme.title}» خریداری و فعال شد!`, "gold");
+  };
+
+  const claimDaily = () => {
+    const key = todayKey();
+    if (progress.lastDailyClaim === key) {
+      notify("هدیهٔ امروز را قبلاً گرفته‌ای", "gold");
+      return;
+    }
+    setProgress((previous) => ({
+      ...previous,
+      coins: previous.coins + DAILY_GIFT_COINS,
+      lastDailyClaim: key,
+      inventory: {
+        ...previous.inventory,
+        hints: previous.inventory.hints + DAILY_GIFT_HINTS,
+      },
+    }));
+    audio.ping("win");
+    notify(`هدیهٔ روزانه: +${DAILY_GIFT_COINS.toLocaleString("fa-IR")} سکه و ${DAILY_GIFT_HINTS.toLocaleString("fa-IR")} چراغ راهنما!`, "gold");
+  };
+
+  const claimChest = (chest: StarChest) => {
+    const stars = totalStars(progress);
+    if (stars < chest.starsRequired) {
+      notify("هنوز ستارهٔ کافی برای این صندوقچه نداری", "rose");
+      return;
+    }
+    if (progress.claimedChests.includes(chest.id)) return;
+    setProgress((previous) => ({
+      ...previous,
+      coins: previous.coins + chest.coins,
+      claimedChests: [...previous.claimedChests, chest.id],
+      inventory: {
+        hints: previous.inventory.hints + chest.hints,
+        revealWords: previous.inventory.revealWords + chest.revealWords,
+        firstLetters: previous.inventory.firstLetters,
+      },
+    }));
+    audio.ping("win");
+    notify(`«${chest.title}» باز شد: +${chest.coins.toLocaleString("fa-IR")} سکه!`, "gold");
   };
 
   const finishLevel = (levelId: string, stars: number, bonus: number) => {
@@ -189,9 +315,11 @@ export default function App() {
       coins={progress.coins}
       sound={progress.sound}
       music={progress.music}
+      shopBadge={shopBadge}
       onToggleSound={toggleSound}
       onToggleMusic={toggleMusic}
       onNavigate={(target) => (target === "home" ? goHome() : goChapters())}
+      onOpenShop={() => openShop("items")}
       onHelp={() => setHelpOpen(true)}
     />
   );
@@ -205,9 +333,11 @@ export default function App() {
           <HomeScreen
             progress={progress}
             resume={resume}
+            shopBadge={shopBadge}
             onResume={() => playLevel(resume.levelId)}
             onChapters={goChapters}
             onOpenChapter={openChapter}
+            onOpenShop={openShop}
             onHelp={() => setHelpOpen(true)}
           />
           <SiteFooter onHelp={() => setHelpOpen(true)} />
@@ -223,6 +353,7 @@ export default function App() {
             onPlay={playLevel}
             onUnlockChapter={unlockChapter}
             onClaimReward={claimChapter}
+            onOpenShop={openShop}
             onHome={goHome}
           />
         </div>
@@ -233,10 +364,16 @@ export default function App() {
           key={route.levelId}
           levelId={route.levelId}
           progress={progress}
-          onExit={(target) => (target === "home" ? goHome() : setRoute({ name: "chapters", chapterId: Number(route.levelId.split("-")[0]) }))}
+          onExit={(target) =>
+            target === "home"
+              ? goHome()
+              : setRoute({ name: "chapters", chapterId: Number(route.levelId.split("-")[0]) })
+          }
           onWordFound={addCoins}
           onFinishLevel={finishLevel}
           onSpendCoins={spendCoins}
+          onConsumeItem={consumeItem}
+          onOpenShop={openShop}
           onNextLevel={nextLevel}
           onClaimChapter={claimChapter}
           onUnlockChapter={unlockChapter}
@@ -247,6 +384,18 @@ export default function App() {
           onToggleMusic={toggleMusic}
         />
       )}
+
+      <ShopModal
+        key={shopOpen ? `shop-${shopTab}` : "shop-closed"}
+        open={shopOpen}
+        initialTab={shopTab}
+        progress={progress}
+        onClose={() => setShopOpen(false)}
+        onBuyItem={buyItem}
+        onBuyOrEquipTheme={buyOrEquipTheme}
+        onClaimDaily={claimDaily}
+        onClaimChest={claimChest}
+      />
 
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
       {toast && <Toast message={toast.message} tone={toast.tone} />}

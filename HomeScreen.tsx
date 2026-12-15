@@ -11,6 +11,7 @@ import {
   MapIcon,
   PlayIcon,
   SectionKicker,
+  ShopIcon,
   SparkleIcon,
   StarIcon,
   Stars,
@@ -23,13 +24,24 @@ const fa = (value: number) => value.toLocaleString("fa-IR");
 interface HomeProps {
   progress: Progress;
   resume: { levelId: string; chapterTitle: string; levelTitle: string; chapterId: number; levelIndex: number };
+  shopBadge?: number;
   onResume: () => void;
   onChapters: () => void;
   onOpenChapter: (chapterId: number) => void;
+  onOpenShop: (tab?: "items" | "themes" | "gifts") => void;
   onHelp: () => void;
 }
 
-export function HomeScreen({ progress, resume, onResume, onChapters, onOpenChapter, onHelp }: HomeProps) {
+export function HomeScreen({
+  progress,
+  resume,
+  shopBadge = 0,
+  onResume,
+  onChapters,
+  onOpenChapter,
+  onOpenShop,
+  onHelp,
+}: HomeProps) {
   const stars = totalStars(progress);
   const doneLevels = Object.keys(progress.completed).length;
 
@@ -47,7 +59,7 @@ export function HomeScreen({ progress, resume, onResume, onChapters, onOpenChapt
               <SparkleIcon className="h-3.5 w-3.5" />
               سفری در بازار، باغ و گرمابهٔ ایران
               <span className="mx-1 h-3 w-px bg-gold-deep/30" />
-              ۴ فصل · ۴۰ مرحله
+              {fa(chapters.length)} فصل · {fa(totalLevels)} مرحله
             </div>
 
             <h1 className="font-display text-[3.4rem] leading-[0.95] text-teal-deep sm:text-7xl lg:text-[5.4rem]">
@@ -88,6 +100,18 @@ export function HomeScreen({ progress, resume, onResume, onChapters, onOpenChapt
               >
                 <MapIcon className="h-5 w-5" />
                 دیدن فصل‌ها
+              </button>
+              <button
+                onClick={() => onOpenShop("gifts")}
+                className="relative flex items-center justify-center gap-2 rounded-2xl border border-gold-deep/30 bg-gold/15 px-5 py-4 font-body text-sm font-bold text-gold-deep shadow-[inset_0_1px_0_#fff] transition hover:bg-gold/25"
+              >
+                <ShopIcon className="h-5 w-5" />
+                فروشگاه
+                {shopBadge > 0 && (
+                  <span className="inline-grid h-5 min-w-[20px] place-items-center rounded-full bg-rose px-1.5 text-[10px] font-extrabold text-cream">
+                    {fa(shopBadge)}
+                  </span>
+                )}
               </button>
             </div>
 
@@ -162,7 +186,7 @@ export function HomeScreen({ progress, resume, onResume, onChapters, onOpenChapt
                 </div>
                 <div className="mt-1.5 flex justify-between font-body text-[10px] text-cream/60">
                   <span>{fa(doneLevels)} از {fa(totalLevels)} مرحله</span>
-                  <span>{fa(stars)}/۱۲۰ ستاره</span>
+                  <span>{fa(stars)}/{fa(totalLevels * 3)} ستاره</span>
                 </div>
               </div>
             </div>
@@ -194,10 +218,12 @@ export function HomeScreen({ progress, resume, onResume, onChapters, onOpenChapt
         <SectionKicker>نقشهٔ سفر</SectionKicker>
         <div className="mt-3 flex flex-col items-center justify-between gap-4 sm:flex-row sm:items-end">
           <div className="text-center sm:text-right">
-            <h2 className="font-display text-3xl text-teal-deep sm:text-4xl">چهار فصل، چهار جهانِ متفاوت</h2>
+            <h2 className="font-display text-3xl text-teal-deep sm:text-4xl">
+              {fa(chapters.length)} فصل، {fa(totalLevels)} مرحلهٔ پیوسته
+            </h2>
             <p className="mt-2 max-w-xl font-body text-[13px] leading-7 text-ink-soft">
-              هر فصل ده مرحله دارد، آدم‌های خودش را دارد و جای خودش. مرحله‌ها یکی‌یکی سخت‌تر می‌شوند و پایان هر فصل،
-              جایزهٔ ویژه دارد.
+              هر فصل {fa(chapters[0].levels.length)} مرحله دارد، آدم‌های خودش را دارد و جای خودش. مرحله‌ها یکی‌یکی
+              سخت‌تر می‌شوند و پایان هر فصل، جایزهٔ ویژه دارد.
             </p>
           </div>
           <button
@@ -335,8 +361,8 @@ export function HomeScreen({ progress, resume, onResume, onChapters, onOpenChapt
               step: "۰۱",
             },
             {
-              title: "حرف‌ها را بچین",
-              body: "از سینی مسی حرف انتخاب کن یا با صفحه‌کلید فارسی بنویس. وقتی واژه کامل شد، جدول روشن می‌شود و سکه می‌گیری.",
+              title: "حرف‌ها را وصل کن",
+              body: "حروف داخل سینی دایره‌ای مسی را با کشیدن به هم وصل کن یا با صفحه‌کلید بنویس. هر واژهٔ درست که بسازی، در جدول روشن می‌شود و سکه می‌گیری.",
               icon: TeaIcon,
               step: "۰۲",
             },
