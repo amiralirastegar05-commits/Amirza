@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CreatorLinks } from "./Layout";
 import { buildCrossword, cellKey, normalizePersian, pickStarterKeys, type PlacedWord } from "./crossword";
 import { chapters, getChapter, getLevel } from "./levels";
 import { getLevelCompletionBonus, getWordCoinReward, type Progress } from "./storage";
@@ -1321,6 +1322,7 @@ export function GameScreen({
                     نقشه
                   </button>
                 </div>
+                <CreatorLinks variant="compact" className="mt-3.5 border-t border-gold/25 pt-3" />
               </div>
             </div>
           </div>
