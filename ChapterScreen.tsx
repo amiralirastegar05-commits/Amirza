@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { chapters, getChapter } from "./levels";
+import { CreatorLinks } from "./Layout";
 import { getChapterVisualTheme } from "./themeStyles";
 import {
   chapterProgress,
@@ -471,6 +472,8 @@ export function ChapterScreen({
           </div>
         </div>
       )}
+
+      <CreatorLinks variant="card" className="mt-8" />
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CreatorLinks } from "./Layout";
 import {
   DAILY_GIFT_COINS,
   DAILY_GIFT_HINTS,
@@ -407,6 +408,9 @@ export function ShopModal({
                 </div>
               </div>
             )}
+          </div>
+          <div className="border-t border-gold/25 bg-[#f5ebd6]/90 px-4 py-2.5">
+            <CreatorLinks variant="compact" />
           </div>
         </div>
       </div>

@@ -14,6 +14,119 @@ import {
 } from "./Ornaments";
 import { cn } from "./cn";
 
+export const CREATOR_CHANNELS = [
+  { name: "کانال پارسانو", shortName: "پارسانو", href: "https://eitaa.com/parsanoo_ai", role: "طراحی و توسعه" },
+  { name: "کانال علی گراف", shortName: "علی گراف", href: "https://eitaa.com/Ali_Grapph", role: "طراحی و گرافیک" },
+] as const;
+
+function ChannelIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21.5 3.5 10.5 14.5" />
+      <path d="M21.5 3.5 14.5 21 10.5 14.5 3.5 10.5 21.5 3.5Z" />
+    </svg>
+  );
+}
+
+export function CreatorLinks({
+  variant = "compact",
+  className,
+}: {
+  variant?: "footer" | "card" | "compact" | "dark-compact";
+  className?: string;
+}) {
+  if (variant === "footer") {
+    return (
+      <div className={cn("flex flex-col items-center gap-3", className)}>
+        <div className="font-body text-xs font-bold tracking-[0.06em] text-cream/85 sm:text-sm">
+          کانال‌های سازندگان واژه‌ستان در ایتا
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {CREATOR_CHANNELS.map((ch) => (
+            <a
+              key={ch.href}
+              href={ch.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex min-w-[196px] items-center justify-center gap-2.5 rounded-2xl border border-gold/55 bg-gradient-to-b from-[#0d626a]/95 to-[#06363f]/95 px-5 py-3 text-gold-light shadow-[0_12px_28px_-14px_rgba(0,0,0,.7)] transition duration-200 hover:-translate-y-0.5 hover:border-gold-light hover:from-[#12747d] hover:to-[#08454f] hover:text-white"
+            >
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-gold/40 bg-gold/15 text-gold-light transition group-hover:bg-gold group-hover:text-[#3b230d]">
+                <ChannelIcon className="h-4 w-4" />
+              </span>
+              <span className="flex flex-col text-right leading-tight">
+                <span className="font-display text-base font-bold sm:text-lg">{ch.name}</span>
+                <span className="font-body text-[10px] font-medium text-cream/65">{ch.role} · ایتا</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (variant === "card") {
+    return (
+      <div
+        className={cn(
+          "rounded-2xl border border-gold/45 bg-gradient-to-l from-[#fff7e4] to-[#f7ebd0] p-4 shadow-[0_12px_26px_-22px_rgba(63,38,14,.55)]",
+          className
+        )}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="font-body text-[10px] font-bold tracking-[0.12em] text-gold-deep">
+              همراهی با سازندگان
+            </div>
+            <div className="mt-0.5 font-display text-base text-teal-deep sm:text-lg">
+              دنبال کردن کانال‌های پارسانو و علی گراف
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {CREATOR_CHANNELS.map((ch) => (
+              <a
+                key={ch.href}
+                href={ch.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-teal/25 bg-[#064049] px-3.5 py-2 font-body text-xs font-bold text-gold-light shadow-sm transition hover:-translate-y-0.5 hover:bg-teal-deep hover:text-white"
+              >
+                <ChannelIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>{ch.name}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isDark = variant === "dark-compact";
+  return (
+    <div className={cn("flex flex-wrap items-center justify-center gap-2", className)}>
+      <span className={cn("font-body text-[11px] font-bold", isDark ? "text-cream/75" : "text-ink-soft")}>
+        سازندگان:
+      </span>
+      {CREATOR_CHANNELS.map((ch) => (
+        <a
+          key={ch.href}
+          href={ch.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-body text-[11px] font-bold transition",
+            isDark
+              ? "border-gold/45 bg-teal-deep/80 text-gold-light hover:border-gold-light hover:text-white"
+              : "border-gold/55 bg-[#fffaf0] text-teal-deep hover:border-teal/50 hover:bg-teal hover:text-cream"
+          )}
+        >
+          <ChannelIcon className="h-3 w-3 shrink-0" />
+          <span>{ch.name}</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
 export interface HeaderProps {
   coins: number;
   sound: boolean;
@@ -131,6 +244,9 @@ export function SiteHeader({
               <MusicIcon className="h-4 w-4" /> موسیقی
             </button>
           </div>
+          <div className="border-t border-[#d3b782]/40 px-2 pb-1.5 pt-2.5">
+            <CreatorLinks variant="compact" />
+          </div>
         </div>
       )}
     </header>
@@ -160,28 +276,9 @@ export function SiteFooter({ onHelp }: { onHelp: () => void }) {
           </span>
         </div>
       </div>
-      <div className="relative border-t border-cream/10 px-4 py-3.5 text-center font-body text-[11px] text-cream/65">
-        <div className="mb-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-          <span>سازندگان:</span>
-          <a
-            href="https://eitaa.com/parsanoo_ai"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-bold text-gold-light underline decoration-gold/40 underline-offset-4 transition hover:text-white"
-          >
-            کانال پارسانو
-          </a>
-          <span className="text-cream/30">و</span>
-          <a
-            href="https://eitaa.com/Ali_Grapph"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-bold text-gold-light underline decoration-gold/40 underline-offset-4 transition hover:text-white"
-          >
-            کانال علی گراف
-          </a>
-        </div>
-        <div className="text-[10px] tracking-[0.14em] text-cream/40">
+      <div className="relative border-t border-cream/15 bg-[#021e23]/45 px-4 py-6 text-center">
+        <CreatorLinks variant="footer" />
+        <div className="mt-4 font-body text-[10px] tracking-[0.14em] text-cream/45">
           واژه‌ستان · نسخهٔ {chapters.length.toLocaleString("fa-IR")} فصل · ۱۴۰۴
         </div>
       </div>
@@ -227,7 +324,8 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
             فصل بعد را با سکه باز کنی. نزدیک پایان فصل، جایزهٔ ویژهٔ همان فصل به تو داده می‌شود.
           </p>
         </div>
-        <button onClick={onClose} className="btn-gold mt-6 w-full rounded-xl py-3 font-body text-sm font-bold">
+        <CreatorLinks variant="card" className="mt-5" />
+        <button onClick={onClose} className="btn-gold mt-5 w-full rounded-xl py-3 font-body text-sm font-bold">
           متوجه شدم
         </button>
       </div>
