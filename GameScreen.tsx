@@ -635,20 +635,25 @@ export function GameScreen({
         />
         <div className="absolute inset-0" style={{ background: visual.backdropGradient }} />
         <div className={cn("absolute inset-0 opacity-20", patternClassName(visual.patternType))} />
+        {/* Floating liquid-light orbs visibly refract through the glass panels */}
         <div
-          className="animate-float-slow pointer-events-none absolute right-[12%] top-[18%] h-40 w-40 rounded-full blur-3xl"
-          style={{ background: visual.trayStageGlow }}
+          className="animate-liquid-orb pointer-events-none absolute -right-12 top-[8%] h-64 w-64 rounded-full blur-[68px]"
+          style={{ background: visual.defaultTrayRing, opacity: 0.42 }}
         />
         <div
-          className="animate-float-slow pointer-events-none absolute bottom-[14%] left-[10%] h-52 w-52 rounded-full blur-3xl"
-          style={{ background: visual.trayStageGlow, animationDelay: "2.4s" }}
+          className="animate-liquid-orb pointer-events-none absolute -left-16 bottom-[6%] h-72 w-72 rounded-full blur-[78px]"
+          style={{ background: visual.trayStageGlow, animationDelay: "-4.5s", opacity: 0.85 }}
+        />
+        <div
+          className="animate-liquid-orb pointer-events-none absolute left-1/3 top-[40%] h-56 w-56 rounded-full bg-white/25 blur-[72px]"
+          style={{ animationDelay: "-8s" }}
         />
       </div>
 
       <div className="relative mx-auto max-w-5xl px-2 pb-2 pt-2 sm:px-4 sm:pt-3">
-        {/* Compact Frosted Glass HUD */}
+        {/* Compact Liquid Glass HUD */}
         <div
-          className="glass-hud relative z-30 rounded-2xl border px-2 py-1.5 sm:px-3"
+          className="glass-hud relative z-30 rounded-[22px] border px-2 py-1.5 sm:px-3"
           style={{ background: visual.hudBg, borderColor: visual.hudBorder }}
         >
           <div className="flex items-center justify-between gap-1.5">
@@ -657,7 +662,7 @@ export function GameScreen({
                 onClick={() => onExit("home")}
                 aria-label="خانه"
                 title="خانه"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 text-cream backdrop-blur transition hover:bg-white/20"
+                className="liquid-glass-pill grid h-8 w-8 shrink-0 place-items-center rounded-full text-cream"
               >
                 <HomeIcon className="h-3.5 w-3.5" />
               </button>
@@ -665,7 +670,7 @@ export function GameScreen({
                 onClick={() => onExit("chapters")}
                 aria-label="نقشهٔ فصل"
                 title="نقشهٔ فصل"
-                className="flex h-8 shrink-0 items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 font-body text-[10px] font-bold text-cream backdrop-blur transition hover:bg-white/20"
+                className="liquid-glass-pill flex h-8 shrink-0 items-center gap-1 rounded-full px-2 font-body text-[10px] font-bold text-cream"
               >
                 <ArrowIcon className="h-3.5 w-3.5 rotate-180" />
                 <span className="hidden sm:inline">فصل‌ها</span>
@@ -677,7 +682,7 @@ export function GameScreen({
               <div className="truncate font-display text-base leading-none drop-shadow-sm sm:text-lg" style={{ color: visual.accentText }}>
                 {level.title}
               </div>
-              <div className="mt-0.5 truncate font-body text-[9px] text-cream/75">
+              <div className="mt-0.5 truncate font-body text-[9px] text-cream/80">
                 {chapter.title} · مرحلهٔ {fa(level.index)}
               </div>
             </div>
@@ -687,7 +692,7 @@ export function GameScreen({
                 onClick={() => onOpenShop("items")}
                 aria-label="فروشگاه"
                 title="فروشگاه"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/20 bg-white/12 text-cream backdrop-blur transition hover:bg-white/22 sm:flex sm:w-auto sm:gap-1 sm:px-2.5"
+                className="liquid-glass-pill grid h-8 w-8 shrink-0 place-items-center rounded-full text-cream sm:flex sm:w-auto sm:gap-1 sm:px-2.5"
               >
                 <ShopIcon className="h-3.5 w-3.5" style={{ color: visual.accentText }} />
                 <span className="hidden font-body text-[10px] font-bold sm:inline">فروشگاه</span>
@@ -697,10 +702,8 @@ export function GameScreen({
                 aria-label="تنظیمات صدا و موسیقی"
                 title="تنظیمات صدا و موسیقی"
                 className={cn(
-                  "grid h-8 w-8 shrink-0 place-items-center rounded-full border backdrop-blur transition",
-                  sound || music
-                    ? "border-white/25 bg-white/15 text-cream hover:bg-white/25"
-                    : "border-white/15 bg-black/20 text-cream/40"
+                  "liquid-glass-pill grid h-8 w-8 shrink-0 place-items-center rounded-full",
+                  sound || music ? "text-cream" : "opacity-55 text-cream/60"
                 )}
               >
                 <MusicIcon className="h-3.5 w-3.5" style={music ? { color: visual.accentText } : undefined} />
@@ -811,10 +814,10 @@ export function GameScreen({
               </div>
             </div>
 
-            {/* Compact Crossword Grid */}
+            {/* Compact Liquid Glass Crossword Grid */}
             <div
               className={cn(
-                "relative overflow-hidden rounded-xl border p-1.5 shadow-inner sm:p-2.5",
+                "liquid-glass-board relative overflow-hidden rounded-2xl border p-1.5 sm:p-2.5",
                 shake && "animate-shake"
               )}
               style={{
@@ -981,7 +984,7 @@ export function GameScreen({
                   onClick={shuffleTray}
                   title="چرخاندن حروف"
                   aria-label="چرخاندن حروف"
-                  className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/25 bg-white/12 px-1 py-2 text-cream shadow backdrop-blur-md transition hover:bg-white/20 active:translate-y-0.5"
+                  className="liquid-glass-pill flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-cream active:translate-y-0.5"
                 >
                   <ShuffleIcon className="h-4 w-4" />
                   <span className="font-body text-[8px] font-bold">بچرخون</span>
@@ -991,7 +994,7 @@ export function GameScreen({
                   onClick={() => onOpenShop("themes")}
                   title="پوستهٔ سینی"
                   aria-label="پوستهٔ سینی"
-                  className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/20 bg-black/25 px-1 py-2 text-cream/90 shadow backdrop-blur-md transition hover:bg-white/15"
+                  className="liquid-glass-pill flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-cream/95"
                 >
                   <ShopIcon className="h-4 w-4" style={{ color: visual.accentText }} />
                   <span className="font-body text-[8px] font-bold">پوسته</span>
@@ -1023,7 +1026,7 @@ export function GameScreen({
                   onClick={useHint}
                   title="چراغ راهنما"
                   aria-label="چراغ راهنما"
-                  className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[#8e611b]/70 bg-gradient-to-b from-[#f7dfa7] to-[#d9a84e] px-1 py-1.5 text-[#402709] shadow-[inset_0_1px_0_rgba(255,255,255,.7),0_3px_0_#8e611b] transition hover:brightness-105 active:translate-y-0.5"
+                  className="liquid-glass-gold-pill flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-[#402709] transition hover:brightness-105 active:translate-y-0.5"
                 >
                   <LanternIcon className="h-3.5 w-3.5" />
                   <span className="font-body text-[8px] font-extrabold">راهنما</span>
@@ -1036,7 +1039,7 @@ export function GameScreen({
                   onClick={useRevealWord}
                   title="کشف یک واژه"
                   aria-label="کشف یک واژه"
-                  className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/20 bg-white/12 px-1 py-1.5 text-cream shadow backdrop-blur-md transition hover:bg-white/20"
+                  className="liquid-glass-pill flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-cream"
                 >
                   <ScrollIcon className="h-3.5 w-3.5" style={{ color: visual.accentText }} />
                   <span className="font-body text-[8px] font-bold">کشف</span>
@@ -1051,7 +1054,7 @@ export function GameScreen({
                   onClick={useFirstLetters}
                   title="نور سرآغاز"
                   aria-label="نور سرآغاز"
-                  className="flex flex-col items-center justify-center gap-0.5 rounded-xl border border-white/20 bg-white/12 px-1 py-1.5 text-cream shadow backdrop-blur-md transition hover:bg-white/20"
+                  className="liquid-glass-pill flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-cream"
                 >
                   <SparkleIcon className="h-3.5 w-3.5" style={{ color: visual.accentText }} />
                   <span className="font-body text-[8px] font-bold">سرآغاز</span>
@@ -1146,11 +1149,11 @@ export function GameScreen({
         </div>
       </div>
 
-      {/* Completion Overlay with 3s auto-advance */}
+      {/* Completion Overlay with Liquid Glass & 3s auto-advance */}
       {overlay && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/65 px-0 py-0 backdrop-blur-md sm:items-center sm:px-4 sm:py-8">
-          <div className="animate-pop relative max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-t-[30px] border border-gold/55 bg-gradient-to-b from-[#0d6a72] to-[#053039] p-1.5 shadow-2xl sm:rounded-[30px]">
-            <div className="relative overflow-hidden rounded-t-[24px] border border-gold-light/20 bg-[#fbf3e1] sm:rounded-[24px]">
+        <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/60 px-0 py-0 backdrop-blur-xl sm:items-center sm:px-4 sm:py-8">
+          <div className="liquid-glass-modal animate-pop relative max-h-[94dvh] w-full max-w-xl overflow-y-auto rounded-t-[30px] p-1.5 sm:rounded-[30px]">
+            <div className="liquid-glass-light relative overflow-hidden rounded-t-[24px] sm:rounded-[24px]">
               <div className="relative px-5 pb-10 pt-6 text-center text-cream" style={{ background: visual.backdropGradient }}>
                 <div className="absolute inset-0 opacity-30">
                   <img src={chapter.image} alt="" className="h-full w-full object-cover" />

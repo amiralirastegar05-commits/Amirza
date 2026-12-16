@@ -48,7 +48,7 @@ export function CreatorLinks({
               href={ch.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="group inline-flex min-w-[196px] items-center justify-center gap-2.5 rounded-2xl border border-gold/55 bg-gradient-to-b from-[#0d626a]/95 to-[#06363f]/95 px-5 py-3 text-gold-light shadow-[0_12px_28px_-14px_rgba(0,0,0,.7)] transition duration-200 hover:-translate-y-0.5 hover:border-gold-light hover:from-[#12747d] hover:to-[#08454f] hover:text-white"
+              className="liquid-glass-pill group inline-flex min-w-[196px] items-center justify-center gap-2.5 rounded-2xl !border-gold/55 !bg-gradient-to-b from-[#13747e]/85 to-[#06363f]/90 px-5 py-3 text-gold-light hover:-translate-y-0.5 hover:!border-gold-light hover:text-white"
             >
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-gold/40 bg-gold/15 text-gold-light transition group-hover:bg-gold group-hover:text-[#3b230d]">
                 <ChannelIcon className="h-4 w-4" />
@@ -68,7 +68,7 @@ export function CreatorLinks({
     return (
       <div
         className={cn(
-          "rounded-2xl border border-gold/45 bg-gradient-to-l from-[#fff7e4] to-[#f7ebd0] p-4 shadow-[0_12px_26px_-22px_rgba(63,38,14,.55)]",
+          "liquid-glass-card rounded-2xl p-4",
           className
         )}
       >
@@ -168,7 +168,7 @@ export function SiteHeader({
         </button>
 
         {!compact && (
-          <nav className="hidden items-center gap-1 rounded-full border border-[#d3b782]/60 bg-[#fff9ec]/70 p-1.5 shadow-[inset_0_1px_0_#fff] backdrop-blur md:flex">
+          <nav className="liquid-glass-nav hidden items-center gap-1 rounded-full p-1.5 md:flex">
             {navLinks.map((link) => (
               <button
                 key={link.label}
@@ -222,7 +222,7 @@ export function SiteHeader({
         </div>
       </div>
       {open && (
-        <div className="mx-4 mb-3 rounded-2xl border border-[#d3b782]/70 bg-[#fff9ec]/95 p-2 shadow-xl md:hidden">
+        <div className="liquid-glass-light mx-4 mb-3 rounded-2xl p-2 md:hidden">
           {navLinks.map((link) => (
             <button
               key={link.label}
@@ -289,9 +289,9 @@ export function SiteFooter({ onHelp }: { onHelp: () => void }) {
 export function HelpModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#041f24]/70 p-0 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#041f24]/60 p-0 backdrop-blur-xl sm:items-center sm:p-6" onClick={onClose}>
       <div
-        className="relative max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-gold/40 bg-cream p-6 shadow-2xl sm:rounded-[28px]"
+        className="liquid-glass-light relative max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] p-6 sm:rounded-[28px]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
@@ -335,15 +335,15 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
 
 export function Toast({ message, tone = "teal" }: { message: string; tone?: "teal" | "gold" | "rose" }) {
   const tones = {
-    teal: "bg-teal-deep text-cream border-gold/40",
-    gold: "bg-[#f7e6bd] text-ink border-gold-deep/40",
-    rose: "bg-[#8f3a2e] text-cream border-gold/30",
+    teal: "bg-teal-deep/82 text-cream border-white/35",
+    gold: "bg-[#faebc6]/88 text-ink border-white/75",
+    rose: "bg-[#8f3a2e]/86 text-cream border-white/35",
   };
   return (
     <div className="pointer-events-none fixed inset-x-0 top-4 z-[60] flex justify-center px-4">
       <div
         className={cn(
-          "animate-pop rounded-full border px-5 py-2.5 font-body text-sm font-semibold shadow-xl",
+          "liquid-glass-toast animate-pop rounded-full border px-5 py-2.5 font-body text-sm font-semibold",
           tones[tone]
         )}
       >

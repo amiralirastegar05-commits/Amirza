@@ -92,14 +92,14 @@ export function ShopModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#021b20]/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#021b20]/65 p-0 backdrop-blur-xl sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[30px] border border-gold/55 bg-gradient-to-b from-[#0d6a72] to-[#053039] p-1.5 shadow-2xl sm:rounded-[30px]"
+        className="liquid-glass-modal relative flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[30px] p-1.5 sm:rounded-[30px]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px] border border-gold-light/20 bg-[#fbf3e1] sm:rounded-[24px]">
+        <div className="liquid-glass-light flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px]">
           {/* Header */}
           <div className="pattern-night relative shrink-0 px-5 pb-5 pt-5 text-cream sm:px-7">
             <CornerFlourish className="pointer-events-none absolute right-2 top-2 h-9 w-9 text-gold/50" />
@@ -185,7 +185,7 @@ export function ShopModal({
                   return (
                     <div
                       key={item.id}
-                      className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-gold/40 bg-[#fffaf0] p-4 shadow-[0_14px_28px_-22px_rgba(63,38,14,.55)]"
+                      className="liquid-glass-card relative flex flex-col justify-between overflow-hidden rounded-2xl p-4"
                     >
                       {item.badge && (
                         <span className="absolute left-3 top-3 rounded-full bg-teal px-2 py-0.5 font-body text-[9px] font-bold text-cream">
@@ -243,10 +243,8 @@ export function ShopModal({
                     <div
                       key={theme.id}
                       className={cn(
-                        "flex items-center gap-4 rounded-2xl border p-4 shadow-[0_14px_28px_-22px_rgba(63,38,14,.55)]",
-                        active
-                          ? "border-teal bg-[#f1faf8] ring-2 ring-teal/25"
-                          : "border-gold/40 bg-[#fffaf0]"
+                        "liquid-glass-card flex items-center gap-4 rounded-2xl p-4",
+                        active && "!border-teal/70 ring-2 ring-teal/30"
                       )}
                     >
                       <div
@@ -353,12 +351,12 @@ export function ShopModal({
                       <div
                         key={chest.id}
                         className={cn(
-                          "rounded-2xl border p-4",
+                          "liquid-glass-card rounded-2xl p-4",
                           claimed
-                            ? "border-[#ccb794] bg-[#f4e8d2]/70"
+                            ? "opacity-80"
                             : unlocked
-                              ? "border-gold bg-[#fffaf0] ring-2 ring-gold/30"
-                              : "border-gold/30 bg-[#fffaf0]"
+                              ? "!border-gold-light ring-2 ring-gold/40"
+                              : ""
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">

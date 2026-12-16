@@ -88,10 +88,10 @@ export function ChapterScreen({
               key={item.id}
               onClick={() => onSelectChapter(item.id)}
               className={cn(
-                "group flex min-w-[152px] snap-start items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-right transition",
+                "group flex min-w-[152px] snap-start items-center gap-2.5 rounded-2xl px-3 py-2.5 text-right transition",
                 item.id === chapter.id
-                  ? "border-gold-deep/50 bg-[#fffaf0] shadow-[0_12px_24px_-18px_rgba(63,38,14,.6)]"
-                  : "border-[#d6c2a0]/70 bg-[#faf0dc]/60 hover:border-gold-deep/40 hover:bg-[#fffaf0]"
+                  ? "liquid-glass-card !border-gold-light ring-1 ring-gold/35"
+                  : "liquid-glass-card opacity-85 hover:opacity-100"
               )}
             >
               <div
@@ -333,11 +333,11 @@ export function ChapterScreen({
                 onClick={() => levelUnlocked && onPlay(level.id)}
                 disabled={!levelUnlocked}
                 className={cn(
-                  "group relative flex flex-col items-stretch overflow-hidden rounded-2xl border p-3 text-right transition duration-200",
+                  "liquid-glass-card group relative flex flex-col items-stretch overflow-hidden rounded-2xl p-3 text-right",
                   levelUnlocked
-                    ? "border-gold/40 bg-[#fffaf0] shadow-[0_14px_28px_-22px_rgba(63,38,14,.65)] hover:-translate-y-1 hover:border-gold-deep/60 hover:shadow-[0_20px_34px_-20px_rgba(63,38,14,.6)]"
-                    : "cursor-not-allowed border-[#d9c9ac] bg-[#f4e9d5]/70",
-                  isNext && "ring-2 ring-gold-deep/50 ring-offset-2 ring-offset-[#f6ead2]"
+                    ? "hover:-translate-y-1"
+                    : "cursor-not-allowed opacity-70",
+                  isNext && "!border-gold-light ring-2 ring-gold-deep/50 ring-offset-2 ring-offset-[#f6ead2]"
                 )}
               >
                 {isNext && (
