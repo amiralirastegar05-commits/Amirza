@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ShuffleIcon } from "./Ornaments";
 import type { TrayThemeId } from "./storage";
 import { cn } from "./cn";
@@ -28,7 +28,7 @@ function getWheelGeometry(count: number): WheelGeometry {
     return {
       orbitR: 36.8,
       tileR: 7.6,
-      hitR: 8.8,
+      hitR: 10.2,
       fontClass: "text-[clamp(1.05rem,4.1vw,1.45rem)]",
       centerPct: 20,
     };
@@ -37,7 +37,7 @@ function getWheelGeometry(count: number): WheelGeometry {
     return {
       orbitR: 36.2,
       tileR: 8.6,
-      hitR: 9.9,
+      hitR: 11.4,
       fontClass: "text-[clamp(1.18rem,4.6vw,1.65rem)]",
       centerPct: 21,
     };
@@ -45,7 +45,7 @@ function getWheelGeometry(count: number): WheelGeometry {
   return {
     orbitR: 34.4,
     tileR: 9.7,
-    hitR: 11.4,
+    hitR: 13.0,
     fontClass: "text-[clamp(1.32rem,5.4vw,1.9rem)]",
     centerPct: 22.5,
   };
@@ -58,6 +58,29 @@ function clampToWheel(point: Point, maxR = 46.5): Point {
   if (dist <= maxR || dist === 0) return point;
   const scale = maxR / dist;
   return { x: 50 + dx * scale, y: 50 + dy * scale };
+}
+
+/** Distance + normalized parameter t (0..1) from point P onto segment A->B. */
+function projectOntoSegment(p: Point, a: Point, b: Point): { dist: number; t: number } {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const lenSq = abx * abx + aby * aby;
+  if (lenSq < 1e-6) {
+    return { dist: Math.hypot(p.x - a.x, p.y - a.y), t: 0 };
+  }
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / lenSq));
+  const cx = a.x + t * abx;
+  const cy = a.y + t * aby;
+  return { dist: Math.hypot(p.x - cx, p.y - cy), t };
+}
+
+function buildPathString(pts: Point[]): string {
+  if (pts.length < 2) return "";
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 1; i < pts.length; i += 1) {
+    d += ` L ${pts[i].x.toFixed(1)} ${pts[i].y.toFixed(1)}`;
+  }
+  return d;
 }
 
 interface CircularLetterTrayProps {
@@ -90,14 +113,25 @@ export function CircularLetterTray({
   onShuffle,
 }: CircularLetterTrayProps) {
   const wheelRef = useRef<HTMLDivElement | null>(null);
+  const wheelRectRef = useRef<DOMRect | null>(null);
   const draggingRef = useRef(false);
   const pointerIdRef = useRef<number | null>(null);
   const pathRef = useRef<number[]>(selectedSlots);
+  const lastPointRef = useRef<Point | null>(null);
   const gestureDraggedRef = useRef(false);
   const popLastOnReleaseRef = useRef(false);
+  const rafRef = useRef<number | null>(null);
+  const pendingTipRef = useRef<Point | null>(null);
+
+  // Direct DOM refs for zero-re-render 60/120fps connector ribbon dragging!
+  const glowPathRef = useRef<SVGPathElement | null>(null);
+  const shadowPathRef = useRef<SVGPathElement | null>(null);
+  const mainPathRef = useRef<SVGPathElement | null>(null);
+  const corePathRef = useRef<SVGPathElement | null>(null);
+  const tipGlowRef = useRef<SVGCircleElement | null>(null);
+  const tipDotRef = useRef<SVGCircleElement | null>(null);
 
   const [isDragging, setIsDragging] = useState(false);
-  const [pointerPos, setPointerPos] = useState<Point | null>(null);
 
   // Keep ref aligned with controlled prop when keyboard / parent modifies selection.
   if (!draggingRef.current) {
@@ -128,10 +162,66 @@ export function CircularLetterTray({
     });
   }, []);
 
-  const toLocalPoint = (clientX: number, clientY: number): Point | null => {
-    const el = wheelRef.current;
-    if (!el) return null;
-    const rect = el.getBoundingClientRect();
+  const writeRibbonDom = (slots: number[], tip: Point | null) => {
+    const pts: Point[] = [];
+    for (let i = 0; i < slots.length; i += 1) {
+      const pt = positions[slots[i]];
+      if (pt) pts.push(pt);
+    }
+    if (tip && pts.length > 0 && feedback === "idle") {
+      pts.push(tip);
+    }
+    const d = buildPathString(pts);
+    glowPathRef.current?.setAttribute("d", d);
+    shadowPathRef.current?.setAttribute("d", d);
+    mainPathRef.current?.setAttribute("d", d);
+    corePathRef.current?.setAttribute("d", d);
+
+    if (tip && slots.length > 0 && feedback === "idle") {
+      const cx = tip.x.toFixed(1);
+      const cy = tip.y.toFixed(1);
+      tipGlowRef.current?.setAttribute("cx", cx);
+      tipGlowRef.current?.setAttribute("cy", cy);
+      tipGlowRef.current?.setAttribute("opacity", "1");
+      tipDotRef.current?.setAttribute("cx", cx);
+      tipDotRef.current?.setAttribute("cy", cy);
+      tipDotRef.current?.setAttribute("opacity", "1");
+    } else {
+      tipGlowRef.current?.setAttribute("opacity", "0");
+      tipDotRef.current?.setAttribute("opacity", "0");
+    }
+  };
+
+  const scheduleRibbonFrame = (tip: Point | null) => {
+    pendingTipRef.current = tip;
+    if (rafRef.current !== null) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = null;
+      writeRibbonDom(pathRef.current, draggingRef.current ? pendingTipRef.current : null);
+    });
+  };
+
+  useEffect(() => {
+    writeRibbonDom(selectedSlots, draggingRef.current ? pendingTipRef.current : null);
+  });
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
+
+  const toLocalPoint = (clientX: number, clientY: number, useCachedRect = false): Point | null => {
+    let rect = useCachedRect ? wheelRectRef.current : null;
+    if (!rect) {
+      const el = wheelRef.current;
+      if (!el) return null;
+      rect = el.getBoundingClientRect();
+      wheelRectRef.current = rect;
+    }
     if (!rect.width || !rect.height) return null;
     return {
       x: ((clientX - rect.left) / rect.width) * 100,
@@ -154,7 +244,51 @@ export function CircularLetterTray({
 
   const updatePath = (next: number[]) => {
     pathRef.current = next;
+    writeRibbonDom(next, draggingRef.current ? pendingTipRef.current : null);
     onChangePath(next);
+  };
+
+  const applyHit = (hit: number) => {
+    const current = pathRef.current;
+    const last = current[current.length - 1];
+    const prev = current.length >= 2 ? current[current.length - 2] : -1;
+    if (hit === last) return;
+
+    if (hit === prev) {
+      gestureDraggedRef.current = true;
+      popLastOnReleaseRef.current = false;
+      updatePath(current.slice(0, -1));
+      onBacktrack?.();
+      return;
+    }
+
+    if (!current.includes(hit)) {
+      gestureDraggedRef.current = true;
+      popLastOnReleaseRef.current = false;
+      updatePath([...current, hit]);
+      onSlotAdded?.(hit);
+    }
+  };
+
+  /** Process one pointer segment, catching fast swipes that jump between tiles. */
+  const processSegment = (from: Point | null, to: Point) => {
+    if (!from) {
+      const hit = findHitSlot(to);
+      if (hit !== -1) applyHit(hit);
+      return;
+    }
+    const candidates: Array<{ slot: number; t: number; dist: number }> = [];
+    for (let i = 0; i < positions.length; i += 1) {
+      const { dist, t } = projectOntoSegment(positions[i], from, to);
+      if (dist <= geometry.hitR) {
+        candidates.push({ slot: i, t, dist });
+      }
+    }
+    if (candidates.length === 0) return;
+    candidates.sort((a, b) => a.t - b.t || a.dist - b.dist);
+    for (let i = 0; i < candidates.length; i += 1) {
+      applyHit(candidates[i].slot);
+    }
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -164,12 +298,11 @@ export function CircularLetterTray({
     const target = event.target as Element | null;
     if (target?.closest("[data-shuffle-btn]")) return;
 
-    const point = toLocalPoint(event.clientX, event.clientY);
+    const point = toLocalPoint(event.clientX, event.clientY, false);
     if (!point) return;
 
     const hit = findHitSlot(point);
     if (hit === -1) {
-      // Pressing empty space inside the tray gently clears a tapped selection.
       if (pathRef.current.length > 0 && feedback === "idle") {
         updatePath([]);
       }
@@ -186,6 +319,7 @@ export function CircularLetterTray({
     pointerIdRef.current = event.pointerId;
     gestureDraggedRef.current = false;
     popLastOnReleaseRef.current = false;
+    lastPointRef.current = point;
 
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -193,8 +327,9 @@ export function CircularLetterTray({
       // Ignore synthetic events where pointer capture is unavailable.
     }
 
+    const clamped = clampToWheel(point);
+    pendingTipRef.current = clamped;
     setIsDragging(true);
-    setPointerPos(clampToWheel(point));
 
     if (current.length === 0) {
       updatePath([hit]);
@@ -207,41 +342,31 @@ export function CircularLetterTray({
       updatePath(next);
       onSlotAdded?.(hit);
     } else {
-      // Tapping an earlier selected tile keeps path steady until drag/backtrack.
       updatePath(current);
     }
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current || pointerIdRef.current !== event.pointerId) return;
-    const point = toLocalPoint(event.clientX, event.clientY);
-    if (!point) return;
+    event.preventDefault();
 
-    setPointerPos(clampToWheel(point));
+    const native = event.nativeEvent as PointerEvent & { getCoalescedEvents?: () => PointerEvent[] };
+    const samples =
+      typeof native.getCoalescedEvents === "function" ? native.getCoalescedEvents() : [];
+    const list = samples.length > 0 ? samples : [native];
 
-    const hit = findHitSlot(point);
-    if (hit === -1) return;
-
-    const current = pathRef.current;
-    const last = current[current.length - 1];
-    const prev = current.length >= 2 ? current[current.length - 2] : -1;
-
-    if (hit === last) return;
-
-    if (hit === prev) {
-      // Smooth Amirza backtracking onto the previous tile.
-      gestureDraggedRef.current = true;
-      popLastOnReleaseRef.current = false;
-      updatePath(current.slice(0, -1));
-      onBacktrack?.();
-      return;
+    let lastClamped: Point | null = null;
+    for (let i = 0; i < list.length; i += 1) {
+      const sample = list[i];
+      const point = toLocalPoint(sample.clientX, sample.clientY, true);
+      if (!point) continue;
+      processSegment(lastPointRef.current, point);
+      lastPointRef.current = point;
+      lastClamped = clampToWheel(point);
     }
 
-    if (!current.includes(hit)) {
-      gestureDraggedRef.current = true;
-      popLastOnReleaseRef.current = false;
-      updatePath([...current, hit]);
-      onSlotAdded?.(hit);
+    if (lastClamped) {
+      scheduleRibbonFrame(lastClamped);
     }
   };
 
@@ -249,8 +374,14 @@ export function CircularLetterTray({
     if (!draggingRef.current || pointerIdRef.current !== event.pointerId) return;
     draggingRef.current = false;
     pointerIdRef.current = null;
+    lastPointRef.current = null;
+    pendingTipRef.current = null;
+    wheelRectRef.current = null;
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     setIsDragging(false);
-    setPointerPos(null);
 
     try {
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -268,37 +399,21 @@ export function CircularLetterTray({
     const current = pathRef.current;
     if (gestureDraggedRef.current) {
       if (current.length >= 2) {
+        writeRibbonDom(current, null);
         onSubmitPath(current);
       } else {
-        // User swiped out and backtracked all the way to the first letter -> cancel cleanly.
         updatePath([]);
       }
       return;
     }
 
-    // Non-drag tap: allow click-by-click building and toggling off the last tile.
     if (popLastOnReleaseRef.current) {
       updatePath(current.slice(0, -1));
       onBacktrack?.();
+    } else {
+      writeRibbonDom(current, null);
     }
   };
-
-  const connectorPoints = useMemo(() => {
-    const pts = selectedSlots
-      .map((slot) => positions[slot])
-      .filter((pt): pt is Point => Boolean(pt));
-    if (isDragging && pointerPos && pts.length > 0 && feedback === "idle") {
-      return [...pts, pointerPos];
-    }
-    return pts;
-  }, [selectedSlots, positions, isDragging, pointerPos, feedback]);
-
-  const pathData = useMemo(() => {
-    if (connectorPoints.length < 2) return "";
-    return connectorPoints
-      .map((pt, index) => `${index === 0 ? "M" : "L"} ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`)
-      .join(" ");
-  }, [connectorPoints]);
 
   const palette = useMemo(() => {
     switch (feedback) {
@@ -366,18 +481,22 @@ export function CircularLetterTray({
           ? "copper-wheel-lapis"
           : "copper-wheel";
 
-  const activeTip =
-    isDragging && pointerPos && selectedSlots.length > 0 && feedback === "idle" ? pointerPos : null;
+  const staticPathData = useMemo(() => {
+    const pts = selectedSlots
+      .map((slot) => positions[slot])
+      .filter((pt): pt is Point => Boolean(pt));
+    return buildPathString(pts);
+  }, [selectedSlots, positions]);
 
   return (
     <div className={cn("relative mx-auto aspect-square w-full max-w-[316px]", feedback === "error" && "animate-shake")}>
-      {/* Soft warm pedestal shadow underneath the copper tray */}
+      {/* Soft warm pedestal shadow underneath the tray (zero live blur cost) */}
       <div
-        className="pointer-events-none absolute -inset-2 rounded-full bg-[radial-gradient(closest-side,rgba(244,217,150,0.22),transparent_72%)] blur-sm"
+        className="pointer-events-none absolute -inset-2 rounded-full bg-[radial-gradient(closest-side,rgba(244,217,150,0.22),transparent_72%)]"
         aria-hidden="true"
       />
 
-      {/* Outer hammered copper tray & interactive surface */}
+      {/* Outer liquid-glass tray & silky-smooth touch drag surface */}
       <div
         ref={wheelRef}
         data-testid="circular-letter-tray"
@@ -385,6 +504,9 @@ export function CircularLetterTray({
         onPointerMove={handlePointerMove}
         onPointerUp={(event) => finishGesture(event, false)}
         onPointerCancel={(event) => finishGesture(event, true)}
+        onLostPointerCapture={(event) => finishGesture(event, false)}
+        onDragStart={(event) => event.preventDefault()}
+        style={{ touchAction: "none" }}
         className={cn(themeClass, "relative h-full w-full touch-none select-none overflow-hidden rounded-full")}
         role="group"
         aria-label="سینی دایره‌ای حروف"
@@ -473,20 +595,25 @@ export function CircularLetterTray({
           </span>
         </button>
 
-        {/* Live SVG connector ribbon linking chosen letters in order */}
+        {/* Live SVG connector ribbon updated directly via rAF refs (0 React re-renders while dragging) */}
         <svg
           viewBox="0 0 100 100"
           className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible"
           aria-hidden="true"
         >
-          {pathData && (
-            <g strokeLinecap="round" strokeLinejoin="round" fill="none">
-              <path d={pathData} stroke={palette.glow} strokeWidth={7.4} />
-              <path d={pathData} stroke="#3c220c" strokeOpacity="0.28" strokeWidth={4.6} transform="translate(0, 0.5)" />
-              <path d={pathData} stroke={palette.main} strokeWidth={3.6} />
-              <path d={pathData} stroke={palette.core} strokeOpacity="0.78" strokeWidth={1.15} />
-            </g>
-          )}
+          <g strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <path ref={glowPathRef} d={staticPathData} stroke={palette.glow} strokeWidth={7.4} />
+            <path
+              ref={shadowPathRef}
+              d={staticPathData}
+              stroke="#3c220c"
+              strokeOpacity="0.28"
+              strokeWidth={4.6}
+              transform="translate(0, 0.5)"
+            />
+            <path ref={mainPathRef} d={staticPathData} stroke={palette.main} strokeWidth={3.6} />
+            <path ref={corePathRef} d={staticPathData} stroke={palette.core} strokeOpacity="0.82" strokeWidth={1.15} />
+          </g>
           {selectedSlots.map((slot, order) => {
             const pt = positions[slot];
             if (!pt) return null;
@@ -501,12 +628,17 @@ export function CircularLetterTray({
               />
             );
           })}
-          {activeTip && (
-            <g>
-              <circle cx={activeTip.x} cy={activeTip.y} r={3.6} fill={palette.glow} />
-              <circle cx={activeTip.x} cy={activeTip.y} r={1.8} fill={palette.tip} stroke="#fff8e0" strokeWidth="0.5" />
-            </g>
-          )}
+          <circle ref={tipGlowRef} cx={50} cy={50} r={3.6} fill={palette.glow} opacity={0} />
+          <circle
+            ref={tipDotRef}
+            cx={50}
+            cy={50}
+            r={1.8}
+            fill={palette.tip}
+            stroke="#fff8e0"
+            strokeWidth="0.5"
+            opacity={0}
+          />
         </svg>
 
         {/* Circular porcelain letter tiles positioned around the tray */}
