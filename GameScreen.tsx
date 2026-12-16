@@ -631,22 +631,22 @@ export function GameScreen({
         <img
           src={chapter.image}
           alt=""
-          className={cn("h-full w-full scale-105 object-cover blur-[3px] transition-all duration-700", visual.imageOpacity)}
+          className={cn("h-full w-full scale-105 object-cover transition-opacity duration-500", visual.imageOpacity)}
         />
         <div className="absolute inset-0" style={{ background: visual.backdropGradient }} />
         <div className={cn("absolute inset-0 opacity-20", patternClassName(visual.patternType))} />
-        {/* Floating liquid-light orbs visibly refract through the glass panels */}
+        {/* Zero-cost radial refraction glows behind glass panels (no live blur repaint lag!) */}
         <div
-          className="animate-liquid-orb pointer-events-none absolute -right-12 top-[8%] h-64 w-64 rounded-full blur-[68px]"
-          style={{ background: visual.defaultTrayRing, opacity: 0.42 }}
+          className="animate-liquid-orb pointer-events-none absolute -right-16 top-[6%] h-72 w-72 rounded-full"
+          style={{ background: `radial-gradient(circle, ${visual.defaultTrayRing}70 0%, transparent 68%)` }}
         />
         <div
-          className="animate-liquid-orb pointer-events-none absolute -left-16 bottom-[6%] h-72 w-72 rounded-full blur-[78px]"
-          style={{ background: visual.trayStageGlow, animationDelay: "-4.5s", opacity: 0.85 }}
+          className="animate-liquid-orb pointer-events-none absolute -left-16 bottom-[4%] h-80 w-80 rounded-full"
+          style={{ background: `radial-gradient(circle, ${visual.trayStageGlow} 0%, transparent 68%)` }}
         />
         <div
-          className="animate-liquid-orb pointer-events-none absolute left-1/3 top-[40%] h-56 w-56 rounded-full bg-white/25 blur-[72px]"
-          style={{ animationDelay: "-8s" }}
+          className="animate-liquid-orb pointer-events-none absolute left-1/3 top-[38%] h-64 w-64 rounded-full"
+          style={{ background: "radial-gradient(circle, rgba(255,255,255,0.2) 0%, transparent 68%)" }}
         />
       </div>
 
@@ -908,7 +908,7 @@ export function GameScreen({
                 <div
                   data-testid="word-preview-pill"
                   className={cn(
-                    "word-preview-pill inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 backdrop-blur-md transition-all duration-150 sm:px-4",
+                    "word-preview-pill inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 transition-transform duration-100 sm:px-4",
                     feedback === "success"
                       ? "scale-105 border-emerald-200 bg-gradient-to-l from-emerald-600/90 to-teal-700/90 text-white"
                       : feedback === "already"
@@ -952,7 +952,7 @@ export function GameScreen({
                   )}
                 </div>
               ) : (
-                <div className="rounded-full border border-white/15 bg-black/20 px-3 py-1 font-body text-[10px] text-cream/75 backdrop-blur-sm">
+                <div className="rounded-full border border-white/15 bg-black/22 px-3 py-1 font-body text-[10px] text-cream/80">
                   {selectedWord
                     ? `واژهٔ ${fa(selectedWord.word.length)} حرفی ${selectedWord.dir === "across" ? "افقی" : "عمودی"}`
                     : "حروف را بکش و وصل کن"}
@@ -973,8 +973,8 @@ export function GameScreen({
             {/* Circular Letter Tray tightly under the preview pill — flanking controls on the sides, NOTHING below! */}
             <div className="relative mt-1 flex items-center justify-center gap-2 sm:gap-4">
               <div
-                className="pointer-events-none absolute left-1/2 top-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
-                style={{ background: visual.trayStageGlow }}
+                className="pointer-events-none absolute left-1/2 top-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                style={{ background: `radial-gradient(circle, ${visual.trayStageGlow} 0%, transparent 70%)` }}
               />
 
               {/* Right flank (RTL start): Shuffle & Tray Theme */}
@@ -1099,7 +1099,7 @@ export function GameScreen({
                         : undefined
                     }
                     className={cn(
-                      "flex items-center justify-between gap-2 rounded-xl border px-2 py-1.5 text-right backdrop-blur-sm transition",
+                      "flex items-center justify-between gap-2 rounded-xl border px-2 py-1.5 text-right transition-colors duration-100",
                       done
                         ? flashed
                           ? "border-amber-300 bg-amber-300/35 shadow-[0_0_16px_rgba(244,217,150,0.45)]"
