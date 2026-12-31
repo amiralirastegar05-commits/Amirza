@@ -2,3 +2,10 @@ node_modules/
 dist/
 .DS_Store
 *.log
+
+# Myket marketing assets — only the final JPGs are versioned
+myket/raw/
+myket/out/*.png
+myket/out/clean/*.png
+tools/fonts/
+tools/*.png
