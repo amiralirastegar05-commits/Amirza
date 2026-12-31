@@ -7,15 +7,15 @@
 
 | فایل | محتوا | پیام |
 | --- | --- | --- |
-| `out/vajestan-01-velayat-hero.jpg` | معرفی و برند | واژه‌ستان — ۱۵ فصل ایرانی · ۱۰۶۵ مرحلهٔ واژه‌سازی |
-| `out/vajestan-02-mechanic-drag.jpg` | گیم‌پلی | با انگشت بکش، واژه بساز (دایرهٔ حروف + جدول) |
-| `out/vajestan-03-chapters-journey.jpg` | فصل‌ها | سفری در ایرانِ واژه‌ها (بازار وکیل، نقش جهان، تخت جمشید، ماسوله، کویر لوت، کندوان) |
-| `out/vajestan-04-rewards-shop.jpg` | فروشگاه و جوایز | هدیهٔ روزانه، چراغ راهنما، صندوقچهٔ ستاره‌ای، ۴ تم سینی حروف |
-| `out/vajestan-05-offline-calm.jpg` | آرامش و آفلاین | رایگان، آفلاین، ذخیرهٔ خودکار، موسیقی دستگاهی ایرانی |
+| `listing/vajestan-01-velayat-hero.jpg` | معرفی و برند | واژه‌ستان — ۱۵ فصل ایرانی · ۱۰۶۵ مرحلهٔ واژه‌سازی |
+| `listing/vajestan-02-mechanic-drag.jpg` | گیم‌پلی | با انگشت بکش، واژه بساز (دایرهٔ حروف + جدول) |
+| `listing/vajestan-03-chapters-journey.jpg` | فصل‌ها | سفری در ایرانِ واژه‌ها (بازار وکیل، نقش جهان، تخت جمشید، ماسوله، کویر لوت، کندوان) |
+| `listing/vajestan-04-rewards-shop.jpg` | فروشگاه و جوایز | هدیهٔ روزانه، چراغ راهنما، صندوقچهٔ ستاره‌ای، ۴ تم سینی حروف |
+| `listing/vajestan-05-offline-calm.jpg` | آرامش و آفلاین | رایگان، آفلاین، ذخیرهٔ خودکار، موسیقی دستگاهی ایرانی |
 
-- `out/` → نسخهٔ دارای قاب طلایی و نگارش‌های گوشه (پیشنهادی برای بخش توضیحات).
-- `out/clean/` → همان تصاویر **بدون قاب**، برای بخش اسکرین‌شات‌ها (مایکت «تصویر بدون حاشیه» را ترجیح می‌دهد).
-- `out/*.png` و `out/clean/*.png` → نسخه‌های بی‌اتلاف PNG (در Git نادیده گرفته شده‌اند؛ فقط در ورک‌اسپیس هستند).
+- `listing/` → نسخهٔ دارای قاب طلایی و نگارش‌های گوشه (پیشنهادی برای بخش توضیحات).
+- `listing/no-frame/` → همان تصاویر **بدون قاب**، برای بخش اسکرین‌شات‌ها (مایکت «تصویر بدون حاشیه» را ترجیح می‌دهد).
+- `listing/*.png` و `listing/no-frame/*.png` → نسخه‌های بی‌اتلاف PNG (در Git نادیده گرفته شده‌اند؛ فقط در ورک‌اسپیس هستند).
 
 همهٔ فایل‌ها JPG و زیر ۱ مگابایت‌اند؛ محدودیت مایکت حداکثر ۳ مگابایت و حداکثر بُعد ۳۰۰۰ پیکسل است.
 
@@ -39,8 +39,8 @@
 ```bash
 npm install --no-save @resvg/resvg-js vazir-font      # موتور رندر SVG + فونت متن
 # فونت تیترها (Lalezar) در tools/fonts/Lalezar-Regular.ttf قرار دارد
-node tools/make-banners.mjs                            # نسخهٔ قاب‌دار  →  myket/out/
-node tools/make-banners.mjs --noframe                  # نسخهٔ بدون قاب →  myket/out/clean/
+node tools/make-banners.mjs                            # نسخهٔ قاب‌دار  →  myket/listing/
+node tools/make-banners.mjs --noframe                  # نسخهٔ بدون قاب →  myket/listing/no-frame/
 node tools/make-banners.mjs --only=03                  # فقط یک بنر
 ```
 

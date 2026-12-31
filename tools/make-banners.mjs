@@ -12,7 +12,7 @@ const W = 1920;
 const H = 1080;
 const ROOT = path.resolve(import.meta.dirname, "..");
 const RAW = path.join(ROOT, "myket/raw/1920");
-const OUT = path.join(ROOT, "myket/out");
+const OUT = path.join(ROOT, "myket/listing");
 
 const FONTS = [
   path.join(ROOT, "tools/fonts/Lalezar-Regular.ttf"),
@@ -491,7 +491,7 @@ banners.push({
 fs.mkdirSync(OUT, { recursive: true });
 const only = (process.argv.find((a) => a.startsWith("--only=")) || "").split("=")[1];
 const WITH_FRAME = !process.argv.includes("--noframe");
-const outDir = WITH_FRAME ? OUT : path.join(OUT, "clean");
+const outDir = WITH_FRAME ? OUT : path.join(OUT, "no-frame");
 fs.mkdirSync(outDir, { recursive: true });
 let count = 0;
 for (const b of banners) {

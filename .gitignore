@@ -5,7 +5,7 @@ dist/
 
 # Myket marketing assets — only the final JPGs are versioned
 myket/raw/
-myket/out/*.png
-myket/out/clean/*.png
+myket/listing/*.png
+myket/listing/no-frame/*.png
 tools/fonts/
 tools/*.png
